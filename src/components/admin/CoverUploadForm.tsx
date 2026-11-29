@@ -15,6 +15,7 @@ import {
   exceedsSizeLimit,
   megabytes,
 } from "@/lib/uploads/limits";
+import { useImageOptimiser } from "@/lib/uploads/use-image-optimiser";
 
 /**
  * Cover-image upload for an article.
@@ -40,6 +41,7 @@ export function CoverUploadForm({
     null as ContentState | null,
   );
   const [fileTooLarge, setFileTooLarge] = useState(false);
+  const { optimising, optimise } = useImageOptimiser();
 
   return (
     <section aria-labelledby="cover-heading" className="space-y-4">
@@ -82,14 +84,20 @@ export function CoverUploadForm({
           name="cover"
           accept="image/jpeg,image/png,image/webp,image/avif"
           required
-          onChange={(event) =>
-            setFileTooLarge(
-              exceedsSizeLimit(
-                event.target.files?.[0],
-                MAX_CONTENT_IMAGE_BYTES,
-              ),
-            )
-          }
+          disabled={optimising}
+          aria-busy={optimising}
+          onChange={(event) => {
+            const input = event.currentTarget;
+            const files = Array.from(input.files ?? []);
+            setFileTooLarge(false);
+            void (async () => {
+              const optimised = await optimise(input, files);
+              if (optimised.length === 0) return;
+              setFileTooLarge(
+                exceedsSizeLimit(optimised[0], MAX_CONTENT_IMAGE_BYTES),
+              );
+            })();
+          }}
           className="block text-sm text-body file:mr-3 file:rounded-field file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium"
         />
         <p className="text-xs text-muted">
@@ -101,6 +109,7 @@ export function CoverUploadForm({
         <UploadButton
           label={labels.coverUpload}
           pendingLabel={labels.coverUploading}
+          disabled={optimising}
         />
       </form>
       {pending ? <span className="visually-hidden">…</span> : null}
@@ -111,13 +120,20 @@ export function CoverUploadForm({
 function UploadButton({
   label,
   pendingLabel,
+  disabled,
 }: {
   label: string | undefined;
   pendingLabel: string | undefined;
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="sm" disabled={pending} aria-busy={pending}>
+    <Button
+      type="submit"
+      size="sm"
+      disabled={pending || disabled}
+      aria-busy={pending}
+    >
       {pending ? (pendingLabel ?? "…") : (label ?? "Upload")}
     </Button>
   );

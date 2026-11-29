@@ -281,8 +281,10 @@ export async function createListingAction(
   // after the first succeeded. Reported as a warning rather than a failure: the
   // listing exists and the operator can save the details from the edit form. The
   // alternative — deleting the listing — would discard the work that did succeed.
-  const detailWarning = await writePrivateDetails(supabase, data.id, input);
-  const media = await attachListingImages(data.id, input.title, formData);
+  const [detailWarning, media] = await Promise.all([
+    writePrivateDetails(supabase, data.id, input),
+    attachListingImages(data.id, input.title, formData),
+  ]);
 
   // The row is inserted as a draft because the lifecycle trigger and the private
   // details write both need it to exist. Publishing is therefore the last step,

@@ -246,8 +246,10 @@ export async function createProjectAction(
     };
   }
 
-  await syncServices(supabase, data.id, serviceIdsFrom(formData));
-  const media = await attachProjectMedia(data.id, parsed.data.title, formData);
+  const [, media] = await Promise.all([
+    syncServices(supabase, data.id, serviceIdsFrom(formData), false),
+    attachProjectMedia(data.id, parsed.data.title, formData),
+  ]);
 
   await recordAudit({
     actorId: gate.profile.id,
@@ -387,12 +389,15 @@ async function syncServices(
   supabase: Awaited<ReturnType<typeof createClient>>,
   projectId: string,
   serviceIds: readonly string[],
+  replace = true,
 ): Promise<void> {
   if (!supabase) return;
-  await supabase
-    .from("electrical_project_services")
-    .delete()
-    .eq("project_id", projectId);
+  if (replace) {
+    await supabase
+      .from("electrical_project_services")
+      .delete()
+      .eq("project_id", projectId);
+  }
   if (serviceIds.length === 0) return;
   await supabase.from("electrical_project_services").insert(
     serviceIds.map((serviceId) => ({

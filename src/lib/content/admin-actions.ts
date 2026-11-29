@@ -197,24 +197,37 @@ async function attachInsightMedia(
   let warning: "partial" | "failed" | undefined;
 
   const cover = formData.get("cover");
-  if (cover instanceof File && cover.size > 0) {
-    const coverForm = new FormData();
-    coverForm.set("id", id);
-    coverForm.set("cover", cover);
-    const result = await uploadInsightCoverAction(coverForm);
-    if (result.ok) count += 1;
+  const gallery = imageFilesFrom(formData, "image");
+
+  // The cover update and the gallery insert touch different rows, so a post
+  // with both should pay one wait rather than two on a slow connection.
+  const [coverResult, galleryResult] = await Promise.all([
+    cover instanceof File && cover.size > 0
+      ? (() => {
+          const coverForm = new FormData();
+          coverForm.set("id", id);
+          coverForm.set("cover", cover);
+          return uploadInsightCoverAction(coverForm);
+        })()
+      : Promise.resolve(null),
+    gallery.length > 0
+      ? (() => {
+          const galleryForm = new FormData();
+          galleryForm.set("id", id);
+          galleryForm.set("altText", title.slice(0, 300));
+          for (const file of gallery) galleryForm.append("image", file);
+          return uploadInsightImageAction(galleryForm);
+        })()
+      : Promise.resolve(null),
+  ]);
+
+  if (coverResult) {
+    if (coverResult.ok) count += 1;
     else warning = "failed";
   }
-
-  const gallery = imageFilesFrom(formData, "image");
-  if (gallery.length > 0) {
-    const galleryForm = new FormData();
-    galleryForm.set("id", id);
-    galleryForm.set("altText", title.slice(0, 300));
-    for (const file of gallery) galleryForm.append("image", file);
-    const result = await uploadInsightImageAction(galleryForm);
-    if (result.ok) {
-      if (result.message === "image_added_partial") warning = "partial";
+  if (galleryResult) {
+    if (galleryResult.ok) {
+      if (galleryResult.message === "image_added_partial") warning = "partial";
       else count += gallery.length;
     } else {
       warning = "failed";

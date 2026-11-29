@@ -81,7 +81,11 @@ describe("multi-image upload forms", () => {
 
     it(`${name}: checks every chosen file against the limit`, () => {
       const source = read(path);
-      expect(source).toMatch(/Array\.from\(event\.target\.files \?\? \[\]\)/);
+      expect(source).toMatch(
+        /Array\.from\((event\.target|input)\.files \?\? \[\]\)/,
+      );
+      // The limit is checked after optimisation, on the bytes the form posts.
+      expect(source).toContain("optimise(");
       expect(source).toMatch(/\.some\(/);
     });
   }

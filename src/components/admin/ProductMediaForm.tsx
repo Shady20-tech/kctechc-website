@@ -6,12 +6,12 @@ import { useFormStatus } from "react-dom";
 
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
-import { compressImageFiles } from "@/lib/uploads/compress-image";
 import {
   MAX_PRODUCT_IMAGE_BYTES,
   exceedsSizeLimit,
   megabytes,
 } from "@/lib/uploads/limits";
+import { useImageOptimiser } from "@/lib/uploads/use-image-optimiser";
 import {
   removeProductImageAction,
   setProductPrimaryImageAction,
@@ -80,7 +80,7 @@ export function ProductMediaForm({
   // Action refuses it after the bytes have crossed the network. Catching it here
   // reports the problem while the editor is still choosing files.
   const [fileTooLarge, setFileTooLarge] = useState(false);
-  const [optimising, setOptimising] = useState(false);
+  const { optimising, optimise } = useImageOptimiser();
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -208,26 +208,15 @@ export function ProductMediaForm({
               const files = Array.from(event.target.files ?? []);
               setFileTooLarge(false);
               void (async () => {
-                if (files.length === 0) return;
-                setOptimising(true);
-                try {
-                  const optimised = await compressImageFiles(files);
-                  // Check the bytes that will actually be posted, not the
-                  // original: compression is what makes a large phone photo fit.
-                  setFileTooLarge(
-                    optimised.some((file) =>
-                      exceedsSizeLimit(file, MAX_PRODUCT_IMAGE_BYTES),
-                    ),
-                  );
-                  const input = imageInputRef.current;
-                  if (input && typeof DataTransfer !== "undefined") {
-                    const transfer = new DataTransfer();
-                    for (const file of optimised) transfer.items.add(file);
-                    input.files = transfer.files;
-                  }
-                } finally {
-                  setOptimising(false);
-                }
+                const optimised = await optimise(imageInputRef.current, files);
+                if (optimised.length === 0) return;
+                // Check the bytes that will actually be posted, not the original:
+                // compression is what makes a large phone photo fit.
+                setFileTooLarge(
+                  optimised.some((file) =>
+                    exceedsSizeLimit(file, MAX_PRODUCT_IMAGE_BYTES),
+                  ),
+                );
               })();
             }}
             className="block text-sm text-body file:mr-3 file:rounded-field file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium"

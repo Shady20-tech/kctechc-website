@@ -12,15 +12,16 @@ import {
   type ProfileUpdateState,
 } from "@/lib/admin/profile-actions";
 import { MAX_AVATAR_BYTES, exceedsSizeLimit } from "@/lib/uploads/limits";
+import { useImageOptimiser } from "@/lib/uploads/use-image-optimiser";
 
 /**
  * Profile picture controls.
  *
  * A Client Component so the upload can report its own progress and result inline,
  * and so "remove" can be a plain button when no picture exists. The chosen file is
- * sent as-is; the size and type are checked on the server, and the message the
- * user sees on rejection comes from the action's verdict, not from anything the
- * browser decided.
+ * downscaled in the browser first, then checked again on the server; the message
+ * the user sees on rejection comes from the action's verdict, not from anything
+ * the browser decided.
  */
 export function AvatarForm({
   currentUrl,
@@ -37,6 +38,7 @@ export function AvatarForm({
   );
   const inputRef = useRef<HTMLInputElement>(null);
   const [fileTooLarge, setFileTooLarge] = useState(false);
+  const { optimising, optimise } = useImageOptimiser();
 
   return (
     <section aria-labelledby="avatar-heading" className="space-y-4">
@@ -74,11 +76,20 @@ export function AvatarForm({
               name="avatar"
               accept="image/jpeg,image/png,image/webp"
               required
-              onChange={(event) =>
-                setFileTooLarge(
-                  exceedsSizeLimit(event.target.files?.[0], MAX_AVATAR_BYTES),
-                )
-              }
+              disabled={optimising}
+              aria-busy={optimising}
+              onChange={(event) => {
+                const input = event.currentTarget;
+                const files = Array.from(input.files ?? []);
+                setFileTooLarge(false);
+                void (async () => {
+                  const optimised = await optimise(input, files);
+                  if (optimised.length === 0) return;
+                  setFileTooLarge(
+                    exceedsSizeLimit(optimised[0], MAX_AVATAR_BYTES),
+                  );
+                })();
+              }}
               className="block text-sm text-body file:mr-3 file:rounded-field file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium"
               aria-describedby="avatar-limits"
             />
@@ -89,6 +100,7 @@ export function AvatarForm({
             <UploadButton
               label={labels.avatarUpload}
               pendingLabel={labels.avatarUploading}
+              disabled={optimising}
             />
           </form>
 
@@ -109,13 +121,20 @@ export function AvatarForm({
 function UploadButton({
   label,
   pendingLabel,
+  disabled,
 }: {
   label: string | undefined;
   pendingLabel: string | undefined;
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="sm" disabled={pending} aria-busy={pending}>
+    <Button
+      type="submit"
+      size="sm"
+      disabled={pending || disabled}
+      aria-busy={pending}
+    >
       {pending ? pendingLabel : label}
     </Button>
   );

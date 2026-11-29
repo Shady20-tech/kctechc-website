@@ -19,7 +19,11 @@ import {
 } from "@/lib/real-estate/dashboard-actions";
 import type { DashboardMedia } from "@/lib/real-estate/dashboard-loaders";
 import { propertyMediaPublicUrl } from "@/lib/real-estate/storage";
-import { MAX_PROPERTY_IMAGE_BYTES } from "@/lib/uploads/limits";
+import {
+  MAX_PROPERTY_IMAGE_BYTES,
+  exceedsSizeLimit,
+} from "@/lib/uploads/limits";
+import { useImageOptimiser } from "@/lib/uploads/use-image-optimiser";
 
 const EMPTY: DashboardSimpleResult | null = null;
 
@@ -49,6 +53,7 @@ export function DashboardMediaPanel({
   const t = createTranslator(locale).t;
   const base = `account.dashboards.${kind}`;
   const [tooLarge, setTooLarge] = useState(false);
+  const { optimising, optimise } = useImageOptimiser();
 
   const [state, formAction] = useActionState(
     async (_previous: DashboardSimpleResult | null, formData: FormData) =>
@@ -148,23 +153,34 @@ export function DashboardMediaPanel({
             accept="image/jpeg,image/png,image/webp"
             required
             multiple
+            disabled={optimising}
+            aria-busy={optimising}
             onChange={(event) => {
-              const files = Array.from(event.target.files ?? []);
-              setTooLarge(
-                files.some((file) => file.size > MAX_PROPERTY_IMAGE_BYTES),
-              );
+              const input = event.currentTarget;
+              const files = Array.from(input.files ?? []);
+              setTooLarge(false);
+              void (async () => {
+                const optimised = await optimise(input, files);
+                if (optimised.length === 0) return;
+                setTooLarge(
+                  optimised.some((file) =>
+                    exceedsSizeLimit(file, MAX_PROPERTY_IMAGE_BYTES),
+                  ),
+                );
+              })();
             }}
             className="text-sm text-body file:mr-3 file:rounded-control file:border-0 file:bg-surface-alt file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink-900"
           />
           <p className="text-xs text-muted">
-            {t(`${base}.imagesLimitHint`)} {t(`${base}.imageUploadMultipleHint`)}
+            {t(`${base}.imagesLimitHint`)}{" "}
+            {t(`${base}.imageUploadMultipleHint`)}
           </p>
         </div>
 
         <UploadButton
           label={t(`${base}.imageUpload`)}
           pendingLabel={t(`${base}.imageUploading`)}
-          disabled={tooLarge}
+          disabled={tooLarge || optimising}
         />
       </form>
     </Card>
@@ -186,8 +202,7 @@ function RemoveImageForm({
   const base = `account.dashboards.${kind}`;
 
   const [state, formAction] = useActionState(
-    async () =>
-      removeDashboardListingImageAction(kind, listingId, mediaId),
+    async () => removeDashboardListingImageAction(kind, listingId, mediaId),
     EMPTY,
   );
 

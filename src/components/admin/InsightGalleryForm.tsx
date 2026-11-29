@@ -11,6 +11,7 @@ import {
   exceedsSizeLimit,
   megabytes,
 } from "@/lib/uploads/limits";
+import { useImageOptimiser } from "@/lib/uploads/use-image-optimiser";
 import {
   removeInsightImageAction,
   uploadInsightImageAction,
@@ -52,6 +53,7 @@ export function InsightGalleryForm({
     null as ContentState | null,
   );
   const [fileTooLarge, setFileTooLarge] = useState(false);
+  const { optimising, optimise } = useImageOptimiser();
 
   return (
     <section aria-labelledby="gallery-heading" className="space-y-6">
@@ -172,13 +174,21 @@ export function InsightGalleryForm({
           accept="image/jpeg,image/png,image/webp,image/avif"
           required
           multiple
+          disabled={optimising}
+          aria-busy={optimising}
           onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            setFileTooLarge(
-              files.some((file) =>
-                exceedsSizeLimit(file, MAX_CONTENT_IMAGE_BYTES),
-              ),
-            );
+            const input = event.currentTarget;
+            const files = Array.from(input.files ?? []);
+            setFileTooLarge(false);
+            void (async () => {
+              const optimised = await optimise(input, files);
+              if (optimised.length === 0) return;
+              setFileTooLarge(
+                optimised.some((file) =>
+                  exceedsSizeLimit(file, MAX_CONTENT_IMAGE_BYTES),
+                ),
+              );
+            })();
           }}
           className="block text-sm text-body file:mr-3 file:rounded-field file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium"
         />
@@ -193,6 +203,7 @@ export function InsightGalleryForm({
         <SubmitButton
           label={labels.galleryUpload}
           pendingLabel={labels.galleryUploading}
+          disabled={optimising}
         />
       </form>
     </section>
@@ -233,13 +244,20 @@ function RemoveImageForm({
 function SubmitButton({
   label,
   pendingLabel,
+  disabled,
 }: {
   label: string | undefined;
   pendingLabel: string | undefined;
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="sm" disabled={pending} aria-busy={pending}>
+    <Button
+      type="submit"
+      size="sm"
+      disabled={pending || disabled}
+      aria-busy={pending}
+    >
       {pending ? (pendingLabel ?? "…") : (label ?? "Save")}
     </Button>
   );

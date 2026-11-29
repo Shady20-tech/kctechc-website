@@ -12,10 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import { validateUpload } from "@/lib/uploads/validation";
 import { scheduleTranslationSync } from "@/lib/tolgee/schedule-sync";
 
-import {
-  type DashboardKind,
-  isOwnerSettableTransition,
-} from "./dashboard";
+import { type DashboardKind, isOwnerSettableTransition } from "./dashboard";
 import { LISTING_STATUSES, type ListingStatus } from "./enums";
 import { loadMyMembershipSummary } from "./membership-loaders";
 import {
@@ -140,12 +137,15 @@ function numberOrNull(value: string): number | null {
  * generic failure, and the distinction matters because the two look identical to
  * the user otherwise.
  */
-async function requireCapability(kind: DashboardKind): Promise<
+async function requireCapability(
+  kind: DashboardKind,
+): Promise<
   | { ok: true; userId: string; agentProfileId: string | null }
   | { ok: false; error: string }
 > {
   const auth = await getAuthState();
-  if (auth.status === "unconfigured") return { ok: false, error: "unconfigured" };
+  if (auth.status === "unconfigured")
+    return { ok: false, error: "unconfigured" };
   if (auth.status !== "authenticated") {
     return { ok: false, error: "unauthenticated" };
   }
@@ -154,7 +154,8 @@ async function requireCapability(kind: DashboardKind): Promise<
   const summary = memberships.find((entry) => entry.type === kind);
   if (!summary?.isActive) return { ok: false, error: "capability_required" };
 
-  if (kind !== "agent") return { ok: true, userId: auth.userId, agentProfileId: null };
+  if (kind !== "agent")
+    return { ok: true, userId: auth.userId, agentProfileId: null };
 
   const supabase = await createClient();
   if (!supabase) return { ok: false, error: "unconfigured" };
@@ -241,8 +242,7 @@ async function writePrivateDetails(
 ): Promise<boolean> {
   if (!supabase) return false;
 
-  const hasCoordinates =
-    input.longitude !== "" && input.latitude !== "";
+  const hasCoordinates = input.longitude !== "" && input.latitude !== "";
   const hasAnyDetail =
     hasCoordinates ||
     input.exactAddress !== "" ||
@@ -286,7 +286,11 @@ export async function createDashboardListingAction(
   raw.slug = slugifyTitle(raw.title, "property");
   const parsed = listingInputSchema.safeParse(raw);
   if (!parsed.success) {
-    return { ok: false, error: "invalid", fields: fieldErrorsFrom(parsed.error) };
+    return {
+      ok: false,
+      error: "invalid",
+      fields: fieldErrorsFrom(parsed.error),
+    };
   }
 
   const supabase = await createClient();
@@ -333,22 +337,17 @@ export async function createDashboardListingAction(
     return { ok: false, error: "write_failed" };
   }
 
-  const detailsWritten = await writePrivateDetails(supabase, data.id, input);
-
-  await recordAudit({
-    actorId: gate.userId,
-    action: "listing_created",
-    entityType: "property_listing",
-    entityId: data.id,
-    metadata: { via: `${kind}_dashboard`, source: "owner_submission" },
-  });
-
-  const media = await attachDashboardListingImages(
-    kind,
-    data.id,
-    input.title,
-    formData,
-  );
+  const [detailsWritten, , media] = await Promise.all([
+    writePrivateDetails(supabase, data.id, input),
+    recordAudit({
+      actorId: gate.userId,
+      action: "listing_created",
+      entityType: "property_listing",
+      entityId: data.id,
+      metadata: { via: `${kind}_dashboard`, source: "owner_submission" },
+    }),
+    attachDashboardListingImages(kind, data.id, input.title, formData),
+  ]);
 
   const requestedReview = cell(formData, "publishState") === "review";
   let submitted = false;
@@ -420,7 +419,11 @@ export async function updateDashboardListingAction(
 
   const parsed = listingInputSchema.safeParse(readListingForm(formData));
   if (!parsed.success) {
-    return { ok: false, error: "invalid", fields: fieldErrorsFrom(parsed.error) };
+    return {
+      ok: false,
+      error: "invalid",
+      fields: fieldErrorsFrom(parsed.error),
+    };
   }
 
   const supabase = await createClient();
@@ -665,7 +668,9 @@ export async function uploadDashboardListingImageAction(
 
   for (const file of files) {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const verdict = validateUpload(bytes, file.type, { kind: "property-image" });
+    const verdict = validateUpload(bytes, file.type, {
+      kind: "property-image",
+    });
     if (!verdict.ok) {
       // A partly-invalid batch keeps what already landed rather than discarding a
       // completed upload, so the editor can retry only the file the message names.
@@ -764,7 +769,9 @@ export async function removeDashboardListingImageAction(
 
   const admin = createAdminClient();
   if (admin) {
-    await admin.storage.from(PROPERTY_MEDIA_BUCKET).remove([media.storage_path]);
+    await admin.storage
+      .from(PROPERTY_MEDIA_BUCKET)
+      .remove([media.storage_path]);
   }
 
   if (media.is_primary) {

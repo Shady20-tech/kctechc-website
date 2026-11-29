@@ -4,8 +4,8 @@ import { X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { compressImageFiles } from "@/lib/uploads/compress-image";
 import { exceedsSizeLimit } from "@/lib/uploads/limits";
+import { useImageOptimiser } from "@/lib/uploads/use-image-optimiser";
 
 type Preview = { key: string; name: string; url: string; file: File };
 
@@ -52,7 +52,7 @@ export function ImageUploadField({
   const previewsRef = useRef<Preview[]>([]);
   const [previews, setPreviews] = useState<Preview[]>([]);
   const [tooLarge, setTooLarge] = useState(false);
-  const [optimising, setOptimising] = useState(false);
+  const { optimising, optimise } = useImageOptimiser();
   const canPreview =
     typeof URL !== "undefined" && typeof URL.createObjectURL === "function";
   const canRemove = canPreview && typeof DataTransfer !== "undefined";
@@ -94,23 +94,10 @@ export function ImageUploadField({
       setSelection([]);
       return;
     }
-    setOptimising(true);
-    try {
-      const optimised = await compressImageFiles(files);
-      setSelection(optimised);
-      // The input is what the form posts, so replace its FileList with the
-      // compressed files. Without `DataTransfer` the previews still show the
-      // optimised copies but the browser posts the originals; the server's
-      // validation remains the boundary either way.
-      const input = inputRef.current;
-      if (input && typeof DataTransfer !== "undefined") {
-        const transfer = new DataTransfer();
-        for (const file of optimised) transfer.items.add(file);
-        input.files = transfer.files;
-      }
-    } finally {
-      setOptimising(false);
-    }
+    // The hook replaces the input's FileList with the compressed files, so the
+    // form posts the same bytes the preview shows.
+    const optimised = await optimise(inputRef.current, files);
+    setSelection(optimised);
   }
 
   function removeAt(index: number) {

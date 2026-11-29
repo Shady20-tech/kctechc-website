@@ -753,20 +753,32 @@ Insights`. Departments are a dropdown on desktop and a labelled group in the mob
   articles saved from the storefront/insights are visible beside the dashboard nav and
   one click from their product page. The public page remains for buyers without a
   landlord/agent dashboard.
-- **Admin image uploads are downscaled in the browser before the request leaves it.**
+- **Every dashboard upload is downscaled in the browser before the request leaves it.**
   `src/lib/uploads/compress-image.ts` turns a large JPEG/PNG/WebP/AVIF into a maximum
   1600px JPEG at quality 0.82, skipping files under 300KB. A phone photograph that used
   to send several megabytes now sends a few hundred kilobytes, which is the difference
   between a usable and an unusable create form on 2G/3G. The helper returns the
   original file when `createImageBitmap`/canvas is unavailable or the re-encode is not
-  smaller; the server still validates the real bytes. `ImageUploadField` and the
-  product gallery form rewrite the input's `FileList` with the optimised copies, so a
-  no-JavaScript or old-browser fallback posts the original rather than losing the file.
-- **The product create action no longer makes a wasted publish RPC when no image
-  landed.** If "Publish now" was chosen but the media step stored nothing, the action
-  reports `image_required` immediately instead of authenticating and querying again to
-  receive the same answer. Category resolution and slug uniqueness also run in
-  parallel, and the SEO upsert shares a round trip with the translation-index read.
+  smaller; the server still validates the real bytes.
+- **`useImageOptimiser` is the one client-side implementation.** It owns the
+  `optimising` flag that disables submit while the browser re-encodes and it rewrites
+  the input's `FileList` with the optimised copies, so the form posts the same bytes a
+  preview shows. `ImageUploadField` covers all five create forms (product, insight,
+  project, admin listing and landlord/agent listing). The post-create forms —
+  product gallery, project media, admin listing media, dashboard listing media,
+  insight cover, insight gallery and avatar — use the same hook. KYC identity
+  documents deliberately do not: compressing a licence or passport can destroy the
+  detail a reviewer needs.
+- **A missing `DataTransfer` is a fallback, not a failure.** The hook returns the
+  optimised files for preview but leaves the original selection in place, so an old
+  browser posts valid original bytes rather than losing the upload.
+- **Create actions now share independent work instead of serialising it.** Insight
+  cover and gallery uploads run together; project service links and project media run
+  together (and a create skips the pointless delete of links it cannot have yet);
+  listing private details and media run together; dashboard private details, audit and
+  media run together. The product action already skips a publish RPC when no image
+  landed, resolves category and slug concurrently, and shares a round trip between the
+  SEO upsert and translation-index read.
 - **This is a bandwidth optimisation, not a measurement.** The container has no
   browser profile attached to a real 2G/3G radio, so the verification is the unit-level
   compression contract plus the build; do not claim a measured field-network number
