@@ -42,7 +42,10 @@ function asLocale(value: string | null | undefined): "en" | "fr" | null {
 }
 
 /** The sign-in page is localized; send the visitor to the one matching them. */
-function signInPath(acceptLanguage: string | null, cookieLocale?: string): string {
+function signInPath(
+  acceptLanguage: string | null,
+  cookieLocale?: string,
+): string {
   if (cookieLocale && isLocale(cookieLocale)) return `/${cookieLocale}/login`;
   const fromHeader = resolveLocaleFromAcceptLanguage(acceptLanguage);
   return `/${fromHeader ?? "en"}/login`;
@@ -95,11 +98,10 @@ export async function GET(request: Request): Promise<NextResponse> {
     });
   }
 
-  // Otherwise decide from the profile. A social sign-in creates the account
-  // without asking anything — neither OAuth flow carries metadata, so
-  // `handle_new_user` leaves `declared_account_type` null — and that is the
-  // signal that the account still owes us its role and residency declarations.
-  // An account that already declared goes to the usual role-based landing.
+  // Otherwise decide from the role. Social sign-in creates a customer account
+  // without asking for a role or residency declaration, and every account lands
+  // on the same role-based destination: staff in the console, customers in the
+  // account hub.
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -107,14 +109,14 @@ export async function GET(request: Request): Promise<NextResponse> {
   const { data: profile } = user
     ? await supabase
         .from("profiles")
-        .select("declared_account_type, role")
+        .select("role")
         .eq("id", user.id)
         .maybeSingle()
     : { data: null };
 
   // The locale is carried on the redirect for exactly this branch: a French
-  // visitor must land on the French onboarding page. The query parameter is what
-  // the OAuth action set; the cookie is the fallback for a flow that did not.
+  // visitor must land on the French account hub. The query parameter is what the
+  // OAuth action set; the cookie is the fallback for a flow that did not.
   const destinationLocale =
     asLocale(url.searchParams.get("locale")) ??
     asLocale(locale) ??
@@ -123,12 +125,7 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   const postAuthPath = resolvePostAuthPath(
     destinationLocale,
-    profile
-      ? {
-          role: profile.role,
-          declaredAccountType: profile.declared_account_type,
-        }
-      : null,
+    profile ? { role: profile.role } : null,
   );
   return NextResponse.redirect(new URL(postAuthPath, url.origin), {
     status: 303,

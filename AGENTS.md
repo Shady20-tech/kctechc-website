@@ -3838,11 +3838,22 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `google.accounts.id.initialize({ nonce })` puts it in the ID token, and
   `signInWithIdToken({ nonce })` verifies it. Re-initializing the button on resize reuses the same
   nonce; a new mount gets a new one.
-- **The post-login destination is shared with `/auth/callback`.** `resolvePostAuthPath`
-  (`src/lib/auth/post-auth.ts`) sends an undeclared social account to
-  `/{locale}/account/onboarding`, staff to `/admin`, and a declared customer to `/{locale}/account`.
-  `completeOAuthSignInAction` reads the session the browser client just wrote and returns that path;
-  `GoogleSignInButton` pushes it. Do not duplicate the rule in the client.
+- **The post-login destination is shared with `/auth/callback`, and it no longer includes an
+  onboarding step.** `resolvePostAuthPath` (`src/lib/auth/post-auth.ts`) sends staff to `/admin` and
+  every customer — including a brand-new Google or Facebook account — straight to
+  `/{locale}/account`. `completeOAuthSignInAction` reads the session the browser client just wrote
+  and returns that path; `GoogleSignInButton` pushes it. Do not duplicate the rule in the client.
+- **A social sign-in never asks for a role or a residency answer.** It used to land on
+  `/{locale}/account/onboarding`, which collected both. That step, its form, Server Action, Zod
+  schema, field-error map and message keys are removed. `/account/onboarding` now only redirects an
+  authenticated visitor to the account hub (and an anonymous one to sign-in), so an old bookmark
+  cannot reopen a form whose answers no longer decide anything. The membership cards on the account
+  hub are the path to a landlord or agent capability; `declared_account_type` stays null for a social
+  account and no policy reads it.
+- **`declared_account_type` is a routing hint, not a requirement.** A social account reaches the
+  account hub with it null; the KYC tile is hidden until a declaration exists, but the membership
+  card still offers the application and the KYC page accepts `?for=landlord` / `?for=agent`. Do not
+  turn the removed onboarding step back on to populate this column.
 - **Google and Facebook can both use the server-side `signInWithOAuth` redirect.** `SERVER_OAUTH_PROVIDERS`
   in `src/lib/auth/oauth.ts` is `["google", "facebook"]`; Google uses it only as the fallback when
   `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is absent, and Facebook always uses it.

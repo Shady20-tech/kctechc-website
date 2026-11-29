@@ -25,12 +25,10 @@ import {
   signUpSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
-  oauthOnboardingSchema,
   type SignInState,
   type SignUpState,
   type ForgotPasswordState,
   type ResetPasswordState,
-  type OAuthOnboardingState,
 } from "@/lib/validation/auth";
 
 export type SignInActionState = SignInState;
@@ -40,7 +38,10 @@ export type SignInActionState = SignInState;
  * on the code rather than the message keeps this working if the wording changes;
  * the message check is a fallback for older server versions.
  */
-function isUnconfirmedError(error: { code?: string; message?: string }): boolean {
+function isUnconfirmedError(error: {
+  code?: string;
+  message?: string;
+}): boolean {
   return (
     error.code === "email_not_confirmed" ||
     (error.message ?? "").toLowerCase().includes("email not confirmed")
@@ -278,16 +279,20 @@ export async function resendConfirmationAction(
   if (!isSupabaseConfigured()) return { status: "unconfigured" };
 
   const requestHeaders = await headers();
-  const limit = checkRateLimit(clientKeyFrom(requestHeaders, "resend-confirm"), {
-    limit: 3,
-    windowSeconds: 900,
-  });
+  const limit = checkRateLimit(
+    clientKeyFrom(requestHeaders, "resend-confirm"),
+    {
+      limit: 3,
+      windowSeconds: 900,
+    },
+  );
   if (!limit.allowed) return { status: "rate_limited" };
 
   const parsed = forgotPasswordSchema.safeParse({
     email: formData.get("email"),
   });
-  if (!parsed.success) return { status: "error", messageKey: "auth.invalidEmail" };
+  if (!parsed.success)
+    return { status: "error", messageKey: "auth.invalidEmail" };
 
   const supabase = await createClient();
   if (!supabase) return { status: "unconfigured" };
@@ -319,16 +324,20 @@ export async function forgotPasswordAction(
   if (!isSupabaseConfigured()) return { status: "unconfigured" };
 
   const requestHeaders = await headers();
-  const limit = checkRateLimit(clientKeyFrom(requestHeaders, "forgot-password"), {
-    limit: 3,
-    windowSeconds: 900,
-  });
+  const limit = checkRateLimit(
+    clientKeyFrom(requestHeaders, "forgot-password"),
+    {
+      limit: 3,
+      windowSeconds: 900,
+    },
+  );
   if (!limit.allowed) return { status: "rate_limited" };
 
   const parsed = forgotPasswordSchema.safeParse({
     email: formData.get("email"),
   });
-  if (!parsed.success) return { status: "error", messageKey: "auth.invalidEmail" };
+  if (!parsed.success)
+    return { status: "error", messageKey: "auth.invalidEmail" };
 
   // Supabase looks the account up by its normalized address, and the recovery
   // token is bound to that address. Sending and redirecting with the same
@@ -396,10 +405,13 @@ export async function resetPasswordAction(
   if (!isSupabaseConfigured()) return { status: "unconfigured" };
 
   const requestHeaders = await headers();
-  const limit = checkRateLimit(clientKeyFrom(requestHeaders, "reset-password"), {
-    limit: 10,
-    windowSeconds: 900,
-  });
+  const limit = checkRateLimit(
+    clientKeyFrom(requestHeaders, "reset-password"),
+    {
+      limit: 10,
+      windowSeconds: 900,
+    },
+  );
   if (!limit.allowed) return { status: "rate_limited" };
 
   const parsed = resetPasswordSchema.safeParse({
@@ -625,98 +637,10 @@ export async function completeOAuthSignInAction(input: {
     return { status: "redirect", path: nextParsed.data };
   }
 
-  const profile = state.profile
-    ? {
-        role: state.profile.role,
-        declaredAccountType: state.profile.declaredAccountType,
-      }
-    : null;
+  const profile = state.profile ? { role: state.profile.role } : null;
 
   return {
     status: "redirect",
     path: resolvePostAuthPath(locale, profile),
   };
-}
-
-/**
- * Complete the declarations an OAuth account still owes us.
- *
- * A social sign-in never asks for a role or a residency, because neither
- * `signInWithOAuth` nor `signInWithIdToken` accepts a metadata payload —
- * `handle_new_user` provisions the profile as `customer` with
- * `declared_account_type` null. This writes those two facts afterwards, so an
- * OAuth account ends up indistinguishable from a password account that answered
- * the same questions.
- *
- * The write goes through the **session** client, so `profiles_update_own` is the
- * control: it pins `role` to its stored value, which is what keeps this from
- * becoming a privilege-escalation path. `declared_account_type` is a declaration
- * and no policy reads it as a permission; a landlord or agent still has to pass
- * KYC before publishing anything.
- *
- * A profile that has already declared is not overwritten: the redirect to the
- * account hub happens first, so a second submission cannot rewrite a declaration
- * a person made earlier.
- */
-export async function completeOAuthOnboardingAction(
-  _previous: OAuthOnboardingState,
-  formData: FormData,
-): Promise<OAuthOnboardingState> {
-  if (!isSupabaseConfigured()) return { status: "unconfigured" };
-
-  const requestHeaders = await headers();
-  const limit = checkRateLimit(clientKeyFrom(requestHeaders, "onboarding"), {
-    limit: 10,
-    windowSeconds: 900,
-  });
-  if (!limit.allowed) return { status: "rate_limited" };
-
-  const supabase = await createClient();
-  if (!supabase) return { status: "unconfigured" };
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { status: "unauthenticated" };
-
-  const parsed = oauthOnboardingSchema.safeParse({
-    accountType: formData.get("accountType"),
-    permanentResidency: formData.get("permanentResidency"),
-    phone: formData.get("phone") ?? undefined,
-  });
-
-  if (!parsed.success) {
-    const errors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = (issue.path[0] as string) ?? "form";
-      if (!errors[key]) errors[key] = issue.message;
-    }
-    return { status: "error", errors };
-  }
-
-  const phone = parsed.data.phone?.trim() ? parsed.data.phone.trim() : null;
-
-  const { error } = await supabase
-    .from("profiles")
-    .update({
-      declared_account_type: parsed.data.accountType,
-      permanent_residency: parsed.data.permanentResidency === "true",
-      ...(phone ? { phone } : {}),
-    })
-    .eq("id", user.id);
-
-  if (error) {
-    return { status: "error", errors: { form: "write_failed" } };
-  }
-
-  await recordAudit({
-    actorId: user.id,
-    action: "profile_updated",
-    entityType: "auth",
-    entityId: user.id,
-    metadata: { source: "oauth_onboarding" },
-  });
-
-  const localeCookie = (await cookies()).get("kc_locale")?.value;
-  redirect(`/${localeCookie === "fr" ? "fr" : "en"}/account`);
 }

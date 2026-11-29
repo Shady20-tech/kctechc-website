@@ -26,12 +26,12 @@ export type KycMembershipType = (typeof KYC_MEMBERSHIP_TYPES)[number];
 /**
  * The account type a user declares at signup. Mirrors `public.account_type`.
  *
- * A DECLARATION, not a capability. It routes the onboarding — a landlord is
- * offered a KYC application, a buyer is not — and nothing in the schema reads it
- * as a permission. The two landlord/agent members are the same vocabulary as
+ * A DECLARATION, not a capability. It pre-selects a KYC application — a landlord
+ * is offered one, a buyer is not — and nothing in the schema reads it as a
+ * permission. The two landlord/agent members are the same vocabulary as
  * `KYC_MEMBERSHIP_TYPES` so the declaration can pre-select the right application
- * without a translation table; `buyer` has no application because a property
- * seeker needs no capability.
+ * without a translation table. A social account leaves it null; the account hub's
+ * membership cards are then the route to a capability.
  */
 export const ACCOUNT_TYPES = ["buyer", "landlord", "agent"] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
