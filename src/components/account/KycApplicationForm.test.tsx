@@ -95,6 +95,41 @@ describe("KycApplicationForm", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("offers a driver's licence as an accepted identity document", () => {
+    render(
+      <KycApplicationForm
+        membershipType="landlord"
+        application={APPLICATION}
+        documents={[]}
+        locale="en"
+      />,
+    );
+
+    expect(screen.getAllByText(/driver.s licence/i).length).toBeGreaterThan(0);
+  });
+
+  it("enables submission with a driver's licence and face video", () => {
+    render(
+      <KycApplicationForm
+        membershipType="landlord"
+        application={APPLICATION}
+        documents={[
+          document("drivers_license", "doc-1"),
+          document("face_video", "doc-2"),
+        ]}
+        locale="en"
+      />,
+    );
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Submit for review" })[0]!,
+    );
+    const submit = screen
+      .getAllByRole("button", { name: "Submit for review" })
+      .at(-1);
+    expect(submit?.hasAttribute("disabled")).toBe(false);
+  });
+
   it("has no separate Upload button", () => {
     render(
       <KycApplicationForm

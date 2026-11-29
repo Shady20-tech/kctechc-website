@@ -69,6 +69,7 @@ const IDENTITY_SLOTS: SlotDefinition[] = [
     hint: "account.kyc.identityBackHint",
   },
   { kind: "passport", status: "alternative" },
+  { kind: "drivers_license", status: "alternative" },
 ];
 
 const FACE_SLOTS: SlotDefinition[] = [

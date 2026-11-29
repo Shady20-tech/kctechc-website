@@ -60,6 +60,13 @@ describe("dashboardNavSections", () => {
     });
   }
 
+  it("links favourites into the dashboard, not the department page", () => {
+    const favorites = dashboardNavSections("landlord", LOCALE)
+      .flatMap((section) => section.items)
+      .find((item) => item.labelKey === "favorites");
+    expect(favorites?.href).toBe("/en/account/landlord/favorites");
+  });
+
   it("is structurally identical for a landlord and an agent", () => {
     const landlord = dashboardNavSections("landlord", LOCALE);
     const agent = dashboardNavSections("agent", LOCALE);
@@ -146,12 +153,12 @@ describe("isDashboardNavActive", () => {
 
   it("does not treat a shared prefix as a descendant", () => {
     const favorites = {
-      href: "/en/real-estate/favorites",
+      href: "/en/account/landlord/favorites",
       labelKey: "favorites",
       iconKey: "favorites" as const,
     };
     expect(
-      isDashboardNavActive(favorites, "/en/real-estate/favorites-archive"),
+      isDashboardNavActive(favorites, "/en/account/landlord/favorites-archive"),
     ).toBe(false);
   });
 

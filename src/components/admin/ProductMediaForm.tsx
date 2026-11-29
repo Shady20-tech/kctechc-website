@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
+import { compressImageFiles } from "@/lib/uploads/compress-image";
 import {
   MAX_PRODUCT_IMAGE_BYTES,
   exceedsSizeLimit,
@@ -79,6 +80,8 @@ export function ProductMediaForm({
   // Action refuses it after the bytes have crossed the network. Catching it here
   // reports the problem while the editor is still choosing files.
   const [fileTooLarge, setFileTooLarge] = useState(false);
+  const [optimising, setOptimising] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   return (
     <div className="space-y-8">
@@ -193,18 +196,39 @@ export function ProductMediaForm({
             </span>
           </label>
           <input
+            ref={imageInputRef}
             type="file"
             name="image"
             accept="image/jpeg,image/png,image/webp,image/avif"
             required
             multiple
+            disabled={optimising}
+            aria-busy={optimising}
             onChange={(event) => {
               const files = Array.from(event.target.files ?? []);
-              setFileTooLarge(
-                files.some((file) =>
-                  exceedsSizeLimit(file, MAX_PRODUCT_IMAGE_BYTES),
-                ),
-              );
+              setFileTooLarge(false);
+              void (async () => {
+                if (files.length === 0) return;
+                setOptimising(true);
+                try {
+                  const optimised = await compressImageFiles(files);
+                  // Check the bytes that will actually be posted, not the
+                  // original: compression is what makes a large phone photo fit.
+                  setFileTooLarge(
+                    optimised.some((file) =>
+                      exceedsSizeLimit(file, MAX_PRODUCT_IMAGE_BYTES),
+                    ),
+                  );
+                  const input = imageInputRef.current;
+                  if (input && typeof DataTransfer !== "undefined") {
+                    const transfer = new DataTransfer();
+                    for (const file of optimised) transfer.items.add(file);
+                    input.files = transfer.files;
+                  }
+                } finally {
+                  setOptimising(false);
+                }
+              })();
             }}
             className="block text-sm text-body file:mr-3 file:rounded-field file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium"
           />
@@ -218,6 +242,7 @@ export function ProductMediaForm({
           <SubmitButton
             label={labels.imageUpload}
             pendingLabel={labels.imageUploading}
+            disabled={optimising}
           />
         </form>
       </section>

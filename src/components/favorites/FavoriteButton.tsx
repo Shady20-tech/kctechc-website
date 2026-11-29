@@ -91,11 +91,13 @@ export function FavoriteButton({
               ? t("favorites.remove", { title })
               : t("favorites.add", { title })
           }
-          className="inline-flex h-11 w-11 items-center justify-center rounded-pill border border-border bg-surface/95 text-body shadow-sm transition-soft hover:border-dept-accent disabled:opacity-60"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-pill border border-white/30 bg-ink-950/75 text-white shadow-sm transition-soft hover:border-yellow-300 disabled:opacity-60"
         >
           <Heart
             aria-hidden="true"
-            className={`h-5 w-5 ${saved ? "fill-dept-accent text-dept-accent" : ""}`}
+            className={`h-5 w-5 transition-colors ${
+              saved ? "fill-yellow-400 text-yellow-400" : "fill-none text-white"
+            }`}
           />
         </button>
       </form>

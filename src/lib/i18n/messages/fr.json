@@ -525,7 +525,7 @@
       "editIntro": "Mettez à jour les détails du produit. Les images sont gérées ci-dessous, sur la page du produit.",
       "deleteHeading": "Supprimer définitivement ce produit",
       "imageInvalid": "Cette référence d'image est invalide et ne peut pas être affichée. Supprimez-la, puis importez la photo depuis votre appareil.",
-      "imageUploadNotice": "Joignez des photos maintenant : elles sont enregistrées avec le produit. La première image devient l'image de la carte. Les URL d'images ne sont pas acceptées."
+      "imageUploadNotice": "Les photos sont redimensionnées dans votre navigateur avant l’envoi, afin qu’une photo de téléphone ne bloque pas le formulaire sur une connexion lente. La première image devient l’image de la carte."
     },
     "projectsHeading": "Projets électriques",
     "projectsIntro": "Créez et publiez des fiches de projet. Un projet ne devient public que lorsqu'il est publié, et la publication exige une date de publication.",
@@ -2994,7 +2994,8 @@
       "idType": {
         "national_id_card": "Carte nationale d'identité",
         "international_passport": "Passeport international",
-        "other_government_id": "Autre pièce d'identité officielle"
+        "other_government_id": "Autre pièce d'identité officielle",
+        "drivers_license": "Permis de conduire"
       },
       "idTypeLabel": "Type de document",
       "idIssuingCountry": "Pays de délivrance",
@@ -3051,7 +3052,8 @@
         "face_video": "Vidéo du visage",
         "proof_of_address": "Justificatif de domicile",
         "other": "Autre document",
-        "passport": "Passeport international — page photo"
+        "passport": "Passeport international — page photo",
+        "drivers_license": "Permis de conduire — recto"
       },
       "guidance": {
         "id_front": "La face portant votre photo, votre nom et le numéro de la carte. Pour une carte nationale ou une autre carte officielle. Une photo ou un scan net et bien éclairé.",
@@ -3059,7 +3061,8 @@
         "face_video": "Une courte vidéo de votre visage, tenant votre document, disant votre nom et la date du jour. 10 à 30 secondes suffisent. Aucun traitement de reconnaissance faciale — une personne l'examine.",
         "proof_of_address": "Une facture, un relevé bancaire ou un document de bail des trois derniers mois.",
         "other": "Tout autre élément que l'examinateur devrait voir.",
-        "passport": "La page portant votre photo, votre nom, le numéro du passeport et la date d’expiration. Une photo ou un scan net et bien éclairé."
+        "passport": "La page portant votre photo, votre nom, le numéro du passeport et la date d’expiration. Une photo ou un scan net et bien éclairé.",
+        "drivers_license": "La face portant votre photo, votre nom et le numéro du permis. Une photo ou un scan net et bien éclairé."
       },
       "errFullLegalName": "Saisissez votre nom légal complet tel qu'il figure sur votre document.",
       "errEmail": "Saisissez une adresse e-mail valide.",
@@ -3086,7 +3089,7 @@
         },
         "body": {
           "personal": "Votre nom légal, vos coordonnées, votre date de naissance, votre adresse et les détails de votre pièce d’identité.",
-          "identity_document": "Téléversez le recto de votre carte nationale d’identité ou d’une autre pièce officielle, ou la page photo de votre passeport international. L’un de ces documents est requis ; le verso est facultatif.",
+          "identity_document": "Téléversez le recto de votre carte nationale d’identité, de votre permis de conduire ou d’une autre pièce officielle, ou la page photo de votre passeport international. L’un de ces documents est requis ; le verso est facultatif.",
           "face_video": "Enregistrez une courte vidéo de votre visage en tenant votre pièce d’identité et en disant votre nom et la date du jour.",
           "consent": "Cochez les deux cases de consentement et soumettez la demande complète pour examen."
         }
@@ -3096,7 +3099,7 @@
       "requiredDocumentsHeading": "Documents requis",
       "requiredDocumentsIntro": "Choisissez un fichier pour chaque élément ci-dessous. Le téléversement démarre automatiquement ; l’élément apparaît comme terminé une fois enregistré.",
       "identityDocumentsHeading": "Pièce d’identité",
-      "identityDocumentsIntro": "Téléversez le recto de votre carte nationale d’identité ou d’une autre pièce officielle, ou la page photo de votre passeport international. Une pièce d’identité est requise ; le verso est facultatif.",
+      "identityDocumentsIntro": "Téléversez le recto de votre carte nationale d’identité, de votre permis de conduire ou d’une autre pièce officielle, ou la page photo de votre passeport international. Une pièce d’identité est requise ; le verso est facultatif.",
       "identityBackHint": "Facultatif : ajoutez le verso de votre pièce d’identité s’il contient des informations.",
       "faceVideoHeading": "Vidéo du visage",
       "additionalDocumentsHeading": "Documents supplémentaires (facultatif)",

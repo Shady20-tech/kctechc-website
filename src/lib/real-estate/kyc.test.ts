@@ -65,15 +65,16 @@ function enumMembers(sql: string, typeName: string): string[] {
   }
   for (const match of sql.matchAll(
     new RegExp(
-      `alter type public\\.${typeName} add value (?:if not exists )?'([^']+)'(?:\\s+before\\s+'([^']+)')?`,
+      `alter type public\\.${typeName}\\s+add value (?:if not exists )?'([^']+)'(?:\\s+(before|after)\\s+'([^']+)')?`,
       "gi",
     ),
   )) {
     const value = match[1];
     if (!value || members.includes(value)) continue;
-    const before = match[2];
-    const at = before ? members.indexOf(before) : -1;
-    if (at >= 0) members.splice(at, 0, value);
+    const position = match[2];
+    const neighbour = match[3];
+    const at = neighbour ? members.indexOf(neighbour) : -1;
+    if (at >= 0) members.splice(position === "after" ? at + 1 : at, 0, value);
     else members.push(value);
   }
   return members;
@@ -86,10 +87,11 @@ const kycMigration = stripSqlComments(
   ),
 );
 
-const kycDocumentKindMigrations = stripSqlComments(
+const kycEnumMigrations = stripSqlComments(
   [
     "20260101000060_kyc_verification.sql",
     "20260101000086_passport_kyc_document_kind.sql",
+    "20260101000087_drivers_license_kyc_document.sql",
   ]
     .map((file) => readFileSync(join(MIGRATIONS_DIR, file), "utf8"))
     .join("\n"),
@@ -114,12 +116,14 @@ describe("KYC mirrors match the migration", () => {
   });
 
   it("kyc_id_type", () => {
-    expect([...KYC_ID_TYPES]).toEqual(enumMembers(kycMigration, "kyc_id_type"));
+    expect([...KYC_ID_TYPES]).toEqual(
+      enumMembers(kycEnumMigrations, "kyc_id_type"),
+    );
   });
 
   it("kyc_document_kind", () => {
     expect([...KYC_DOCUMENT_KINDS]).toEqual(
-      enumMembers(kycDocumentKindMigrations, "kyc_document_kind"),
+      enumMembers(kycEnumMigrations, "kyc_document_kind"),
     );
   });
 
@@ -246,7 +250,11 @@ describe("required documents", () => {
       "identity_document",
       "face_video",
     ]);
-    expect([...KYC_PRIMARY_IDENTITY_KINDS]).toEqual(["id_front", "passport"]);
+    expect([...KYC_PRIMARY_IDENTITY_KINDS]).toEqual([
+      "id_front",
+      "passport",
+      "drivers_license",
+    ]);
   });
 
   it("accepts a national ID front or a passport photo page", () => {
@@ -256,8 +264,12 @@ describe("required documents", () => {
     ]);
     expect(missingKycRequirements(["id_front"])).toEqual(["face_video"]);
     expect(missingKycRequirements(["passport"])).toEqual(["face_video"]);
+    expect(missingKycRequirements(["drivers_license"])).toEqual(["face_video"]);
     expect(missingKycRequirements(["id_front", "face_video"])).toEqual([]);
     expect(missingKycRequirements(["passport", "face_video"])).toEqual([]);
+    expect(missingKycRequirements(["drivers_license", "face_video"])).toEqual(
+      [],
+    );
     // The back alone is not an identity document, and a passport does not
     // require a card back.
     expect(missingKycRequirements(["id_back", "face_video"])).toEqual([

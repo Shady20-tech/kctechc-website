@@ -7,11 +7,14 @@ import { DashboardStatusPanel } from "@/components/account/DashboardStatusPanel"
 import {
   DashboardCreateBody,
   DashboardDetailBody,
+  DashboardFavoritesBody,
   DashboardOverview,
 } from "@/components/account/DashboardViews";
 import { Notice } from "@/components/ui/Notice";
 import type { Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
+import { loadFavoriteCollections } from "@/lib/favorites/loaders";
+import { qualifyListings } from "@/lib/real-estate/listings";
 import type { DashboardKind } from "@/lib/real-estate/dashboard";
 import {
   loadDashboardListingById,
@@ -72,6 +75,27 @@ export async function renderDashboardOverview(
   );
 }
 
+/** The dashboard's saved items: properties, products and articles. */
+export async function renderDashboardFavorites(
+  kind: DashboardKind,
+  locale: Locale,
+) {
+  await requireDashboardContext(kind, locale, { includeListings: false });
+
+  const collections = await loadFavoriteCollections(locale);
+  const listings = qualifyListings(collections.listings, locale).map(
+    (entry) => entry.record,
+  );
+
+  return (
+    <DashboardFavoritesBody
+      kind={kind}
+      locale={locale}
+      collections={{ ...collections, listings }}
+    />
+  );
+}
+
 /** The create-a-listing page. */
 export async function renderDashboardCreate(
   kind: DashboardKind,
@@ -99,7 +123,11 @@ export async function renderDashboardCreate(
       locale={locale}
       geographyProblem={geographyProblem}
       form={
-        <DashboardListingForm kind={kind} locale={locale} geography={geography} />
+        <DashboardListingForm
+          kind={kind}
+          locale={locale}
+          geography={geography}
+        />
       }
     />
   );

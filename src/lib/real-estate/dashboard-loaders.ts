@@ -98,9 +98,10 @@ function toDashboardListing(row: ListingRow): DashboardListing {
     | { status?: unknown; review_notes?: unknown }[]
     | null;
 
-  const latest = Array.isArray(submissions) && submissions.length > 0
-    ? submissions[submissions.length - 1]
-    : null;
+  const latest =
+    Array.isArray(submissions) && submissions.length > 0
+      ? submissions[submissions.length - 1]
+      : null;
 
   return {
     id: String(row.id),
@@ -301,6 +302,7 @@ export type DashboardContext = {
 
 export async function loadDashboardContext(
   kind: DashboardKind,
+  options: { includeListings?: boolean } = {},
 ): Promise<DashboardContext | null> {
   const auth = await getAuthState();
   if (auth.status !== "authenticated") return null;
@@ -316,6 +318,17 @@ export async function loadDashboardContext(
     return {
       kind,
       authorised: false,
+      membership,
+      listings: [],
+      agentProfile: null,
+    };
+  }
+
+  // The favourites page needs the membership guard, not the listing portfolio.
+  if (options.includeListings === false) {
+    return {
+      kind,
+      authorised: true,
       membership,
       listings: [],
       agentProfile: null,

@@ -733,6 +733,45 @@ Insights`. Departments are a dropdown on desktop and a labelled group in the mob
 - **The UI is `ClearLogsForm`**, a two-step reveal with a required 10-character reason. The reveal gates only the submit button; the action validates the reason and the role. The page is still English-only, like the rest of the console, but the strings exist in both dictionaries.
 - `supabase/validate/170_audit_log_clear_behaviour.sql` proves the non-super refusal, the super-admin delete and the anon grant boundary. `src/lib/admin/log-actions.test.ts` covers the action and pins the migration policy.
 
+### KYC driver's licence, dashboard favourites and slow-network uploads
+
+- **A driver's licence is now a first-class KYC identity document.** Migration
+  `20260101000087_drivers_license_kyc_document.sql` adds `drivers_license` to both
+  `kyc_id_type` and `kyc_document_kind`; `KYC_PRIMARY_IDENTITY_KINDS` accepts it on its
+  own, so an applicant who uploads a licence and the face video can submit without a
+  national ID or passport. The upload slot is an "alternative", like the passport, and
+  the reverse side is not required. `kyc.test.ts` now reads every enum alteration
+  (`before` and `after`) so the TypeScript mirrors cannot drift from the SQL.
+- **The favourite heart is white when unsaved and yellow when saved.** The button sits
+  on a dark translucent pill (`bg-ink-950/75` with a white border), so the white outline
+  is legible over photography and the saved `fill-yellow-400` state has a strong
+  contrast against the same pill. The button remains a sibling of the card link, so
+  clicking it saves instead of navigating.
+- **The dashboard "Saved favourites" entry now opens a dashboard route, not the public
+  real-estate page.** `/[locale]/account/[dashboard]/favorites` reads the same three
+  collections as `/[locale]/favorites` through `FavoritesCollections`, so products and
+  articles saved from the storefront/insights are visible beside the dashboard nav and
+  one click from their product page. The public page remains for buyers without a
+  landlord/agent dashboard.
+- **Admin image uploads are downscaled in the browser before the request leaves it.**
+  `src/lib/uploads/compress-image.ts` turns a large JPEG/PNG/WebP/AVIF into a maximum
+  1600px JPEG at quality 0.82, skipping files under 300KB. A phone photograph that used
+  to send several megabytes now sends a few hundred kilobytes, which is the difference
+  between a usable and an unusable create form on 2G/3G. The helper returns the
+  original file when `createImageBitmap`/canvas is unavailable or the re-encode is not
+  smaller; the server still validates the real bytes. `ImageUploadField` and the
+  product gallery form rewrite the input's `FileList` with the optimised copies, so a
+  no-JavaScript or old-browser fallback posts the original rather than losing the file.
+- **The product create action no longer makes a wasted publish RPC when no image
+  landed.** If "Publish now" was chosen but the media step stored nothing, the action
+  reports `image_required` immediately instead of authenticating and querying again to
+  receive the same answer. Category resolution and slug uniqueness also run in
+  parallel, and the SEO upsert shares a round trip with the translation-index read.
+- **This is a bandwidth optimisation, not a measurement.** The container has no
+  browser profile attached to a real 2G/3G radio, so the verification is the unit-level
+  compression contract plus the build; do not claim a measured field-network number
+  without running one.
+
 ### Hero image provenance
 
 Every hero backdrop is a Wikimedia Commons file with a licence that permits commercial use

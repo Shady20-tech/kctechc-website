@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ImageUploadField } from "./ImageUploadField";
@@ -66,7 +66,7 @@ describe("ImageUploadField", () => {
     expect(input).not.toHaveAttribute("multiple");
   });
 
-  it("reports an oversized selection before submit", () => {
+  it("reports an oversized selection before submit", async () => {
     render(
       <ImageUploadField
         name="image"
@@ -83,10 +83,12 @@ describe("ImageUploadField", () => {
       target: { files: [file] },
     });
 
-    expect(screen.getByText("That image is too large.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByText("That image is too large.")).toBeInTheDocument(),
+    );
   });
 
-  it("removes one selected image and leaves the others in the posted file list", () => {
+  it("removes one selected image and leaves the others in the posted file list", async () => {
     class FakeDataTransfer {
       files: File[] = [];
       items = {
@@ -115,9 +117,11 @@ describe("ImageUploadField", () => {
     });
     fireEvent.change(input, { target: { files: [first, second] } });
 
-    const removeButtons = screen.getAllByRole("button", {
-      name: /Remove image:/i,
-    });
+    const removeButtons = await waitFor(() =>
+      screen.getAllByRole("button", {
+        name: /Remove image:/i,
+      }),
+    );
     expect(removeButtons).toHaveLength(2);
     fireEvent.click(removeButtons[0]!);
 

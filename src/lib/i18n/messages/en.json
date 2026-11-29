@@ -525,7 +525,7 @@
       "editIntro": "Update the product details. Images are managed below on the product page.",
       "deleteHeading": "Permanently delete this product",
       "imageInvalid": "This image reference is invalid and cannot be displayed. Remove it, then upload the photograph from your device.",
-      "imageUploadNotice": "Attach photographs now and they are saved with the product. The first image becomes the card image. Image URLs are not accepted."
+      "imageUploadNotice": "Photos are resized in your browser before upload, so a phone photo does not hold up the form on a slow connection. The first image becomes the card image."
     },
     "projectsHeading": "Electrical projects",
     "projectsIntro": "Create and publish project records. A project only becomes public when it is published, and publishing requires a published date.",
@@ -2994,7 +2994,8 @@
       "idType": {
         "national_id_card": "National ID card",
         "international_passport": "International passport",
-        "other_government_id": "Other government-issued ID"
+        "other_government_id": "Other government-issued ID",
+        "drivers_license": "Driver's licence"
       },
       "idTypeLabel": "Document type",
       "idIssuingCountry": "Issuing country",
@@ -3051,7 +3052,8 @@
         "face_video": "Face video",
         "proof_of_address": "Proof of address",
         "other": "Other document",
-        "passport": "International passport — photo page"
+        "passport": "International passport — photo page",
+        "drivers_license": "Driver's licence — front"
       },
       "guidance": {
         "id_front": "The side with your photograph, name and card number. For a national ID card or another government-issued card. A clear, well-lit photo or scan.",
@@ -3059,7 +3061,8 @@
         "face_video": "A short video of your face, holding your document, saying your name and today's date. 10–30 seconds is plenty. No facial-recognition processing — a person reviews it.",
         "proof_of_address": "A utility bill, bank statement or tenancy document from the last three months.",
         "other": "Anything else the reviewer should see.",
-        "passport": "The page with your photograph, name, passport number and expiry date. A clear, well-lit photo or scan."
+        "passport": "The page with your photograph, name, passport number and expiry date. A clear, well-lit photo or scan.",
+        "drivers_license": "The side with your photograph, name and licence number. A clear, well-lit photo or scan."
       },
       "errFullLegalName": "Enter your full legal name as it appears on your document.",
       "errEmail": "Enter a valid email address.",
@@ -3086,7 +3089,7 @@
         },
         "body": {
           "personal": "Your legal name, contact details, date of birth, address and identity details.",
-          "identity_document": "Upload the front of your national ID card or other government-issued ID, or the photo page of your international passport. One of these is required; the back is optional.",
+          "identity_document": "Upload the front of your national ID card, driver’s licence or other government-issued ID, or the photo page of your international passport. One of these is required; the back is optional.",
           "face_video": "Record a short video of your face while holding your identity document and saying your name and today’s date.",
           "consent": "Tick both consent boxes and submit the completed application for review."
         }
@@ -3096,7 +3099,7 @@
       "requiredDocumentsHeading": "Required documents",
       "requiredDocumentsIntro": "Choose a file for each item below. Your upload starts automatically; the item shows as complete when it has been saved.",
       "identityDocumentsHeading": "Identity document",
-      "identityDocumentsIntro": "Upload the front of your national ID card or other government-issued ID, or the photo page of your international passport. One identity document is required; the back is optional.",
+      "identityDocumentsIntro": "Upload the front of your national ID card, driver’s licence or other government-issued ID, or the photo page of your international passport. One identity document is required; the back is optional.",
       "identityBackHint": "Optional: add the back of your identity card if it contains information.",
       "faceVideoHeading": "Face video",
       "additionalDocumentsHeading": "Additional documents (optional)",

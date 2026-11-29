@@ -10,6 +10,8 @@ import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { PageIntro } from "@/components/ui/PageIntro";
 import { SectionBand } from "@/components/layout/PageShell";
+import { FavoritesCollections } from "@/components/favorites/FavoritesCollections";
+import type { FavoriteCollections } from "@/lib/favorites/loaders";
 import type { Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
 import type { DashboardKind } from "@/lib/real-estate/dashboard";
@@ -142,6 +144,56 @@ export function DashboardOverview({
           {footer}
         </>
       )}
+    </SectionBand>
+  );
+}
+
+/** The dashboard's saved-items page, using the same collections as the public page. */
+export function DashboardFavoritesBody({
+  kind,
+  locale,
+  collections,
+}: {
+  kind: DashboardKind;
+  locale: Locale;
+  collections: FavoriteCollections;
+}) {
+  const t = createTranslator(locale).t;
+  const base = `account.dashboards.${kind}`;
+
+  return (
+    <SectionBand labelledBy="dashboard-favorites-heading">
+      <Breadcrumbs
+        items={[
+          { name: t("nav.home"), href: `/${locale}` },
+          { name: t("account.heading"), href: `/${locale}/account` },
+          { name: t(`${base}.title`), href: `/${locale}/account/${kind}` },
+          {
+            name: t("favorites.heading"),
+            href: `/${locale}/account/${kind}/favorites`,
+          },
+        ]}
+        ariaLabel={t("a11y.breadcrumb")}
+        className="mb-8"
+      />
+
+      <PageIntro
+        eyebrow={t("favorites.eyebrow")}
+        heading={t("favorites.heading")}
+        intro={t("favorites.intro")}
+        back={{
+          href: `/${locale}/account/${kind}`,
+          label: t("common.backTo", { destination: t(`${base}.title`) }),
+        }}
+      />
+
+      <h2 id="dashboard-favorites-heading" className="visually-hidden">
+        {t("favorites.heading")}
+      </h2>
+
+      <div className="mt-8">
+        <FavoritesCollections {...collections} locale={locale} />
+      </div>
     </SectionBand>
   );
 }

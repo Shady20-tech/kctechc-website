@@ -106,6 +106,7 @@ export function isKycDecidedStatus(status: KycStatus): boolean {
  */
 export const KYC_ID_TYPES = [
   "national_id_card",
+  "drivers_license",
   "international_passport",
   "other_government_id",
 ] as const;
@@ -124,6 +125,7 @@ export const KYC_DOCUMENT_KINDS = [
   "id_front",
   "id_back",
   "passport",
+  "drivers_license",
   "face_video",
   "proof_of_address",
   "other",
@@ -131,10 +133,19 @@ export const KYC_DOCUMENT_KINDS = [
 export type KycDocumentKind = (typeof KYC_DOCUMENT_KINDS)[number];
 
 /** The kinds that are an identity document (as opposed to a video or a note). */
-export const KYC_IDENTITY_KINDS = ["id_front", "id_back", "passport"] as const;
+export const KYC_IDENTITY_KINDS = [
+  "id_front",
+  "id_back",
+  "passport",
+  "drivers_license",
+] as const;
 
 /** The identity kinds that satisfy the identity requirement on their own. */
-export const KYC_PRIMARY_IDENTITY_KINDS = ["id_front", "passport"] as const;
+export const KYC_PRIMARY_IDENTITY_KINDS = [
+  "id_front",
+  "passport",
+  "drivers_license",
+] as const;
 
 /** Every row shown in the applicant's requirements checklist. */
 export const KYC_REQUIREMENTS = [

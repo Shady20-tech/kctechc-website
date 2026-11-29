@@ -28,6 +28,7 @@ import {
 export async function requireDashboardContext(
   kind: DashboardKind,
   locale: Locale,
+  options: { includeListings?: boolean } = {},
 ): Promise<DashboardContext> {
   const auth = await getAuthState();
   const returnTo = encodeURIComponent(`/${locale}/account/${kind}`);
@@ -39,7 +40,7 @@ export async function requireDashboardContext(
     redirect(`/login?next=${returnTo}`);
   }
 
-  const context = await loadDashboardContext(kind);
+  const context = await loadDashboardContext(kind, options);
   if (!context) redirect(`/${locale}/account`);
 
   return context;

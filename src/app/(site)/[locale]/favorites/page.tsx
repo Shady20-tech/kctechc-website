@@ -2,11 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { CustomerSignOutForm } from "@/components/auth/CustomerSignOutForm";
-import { InsightCard } from "@/components/content/InsightCard";
+import { FavoritesCollections } from "@/components/favorites/FavoritesCollections";
 import { SectionBand } from "@/components/layout/PageShell";
-import { ListingGrid } from "@/components/real-estate/ListingCard";
-import { ProductGrid } from "@/components/store/ProductCard";
-import { ButtonLink } from "@/components/ui/Button";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs";
 import { PageIntro } from "@/components/ui/PageIntro";
 import { getAuthState } from "@/lib/auth/session";
@@ -78,8 +75,6 @@ export default async function FavoritesPage({
   const listings = qualifyListings(savedListings, resolved).map(
     (entry) => entry.record,
   );
-  const total = listings.length + products.length + insights.length;
-
   const breadcrumbs: BreadcrumbItem[] = [
     { name: t("nav.home"), href: `/${resolved}` },
     { name: t("favorites.heading"), href: `/${resolved}/favorites` },
@@ -108,81 +103,14 @@ export default async function FavoritesPage({
         {t("favorites.heading")}
       </h2>
 
-      {total === 0 ? (
-        <div className="mt-10 max-w-2xl">
-          <p className="text-base text-body">{t("favorites.emptyBody")}</p>
-          <p className="mt-6">
-            <ButtonLink href={`/${resolved}/services`} variant="secondary">
-              {t("favorites.emptyCta")}
-            </ButtonLink>
-          </p>
-        </div>
-      ) : (
-        <div className="mt-10 space-y-14">
-          {listings.length > 0 ? (
-            <section aria-labelledby="favorites-properties-heading">
-              <h2
-                id="favorites-properties-heading"
-                className="text-xl font-semibold text-ink-900 sm:text-2xl"
-              >
-                {t("favorites.propertiesHeading")}
-              </h2>
-              <div className="mt-6">
-                <ListingGrid
-                  listings={listings}
-                  locale={resolved}
-                  t={t}
-                  favoriteIds={new Set(listings.map((listing) => listing.id))}
-                />
-              </div>
-            </section>
-          ) : null}
-
-          {products.length > 0 ? (
-            <section aria-labelledby="favorites-products-heading">
-              <h2
-                id="favorites-products-heading"
-                className="text-xl font-semibold text-ink-900 sm:text-2xl"
-              >
-                {t("favorites.productsHeading")}
-              </h2>
-              <div className="mt-6">
-                <ProductGrid
-                  products={products}
-                  locale={resolved}
-                  t={t}
-                  favoriteProductIds={
-                    new Set(products.map((product) => product.id))
-                  }
-                />
-              </div>
-            </section>
-          ) : null}
-
-          {insights.length > 0 ? (
-            <section aria-labelledby="favorites-articles-heading">
-              <h2
-                id="favorites-articles-heading"
-                className="text-xl font-semibold text-ink-900 sm:text-2xl"
-              >
-                {t("favorites.articlesHeading")}
-              </h2>
-              <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {insights.map((article) => (
-                  <li key={article.slug} className="h-full">
-                    <InsightCard
-                      article={article}
-                      locale={resolved}
-                      t={t}
-                      isFavorite
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </div>
-      )}
+      <div className="mt-10">
+        <FavoritesCollections
+          listings={listings}
+          products={products}
+          insights={insights}
+          locale={resolved}
+        />
+      </div>
     </SectionBand>
   );
 }

@@ -203,7 +203,21 @@ export async function createProductAction(
   // policy already refuses a cross-department write, but a department editor must
   // also get a message rather than a raw policy violation — and the console must
   // never offer another department's categories in the first place.
-  const category = await categoryDepartment(admin, input.categoryId);
+  const [category, slug] = await Promise.all([
+    categoryDepartment(admin, input.categoryId),
+    uniqueSlug(
+      input.slug,
+      async (candidate) => {
+        const { data } = await admin
+          .from("products")
+          .select("id")
+          .eq("slug", candidate)
+          .maybeSingle();
+        return Boolean(data);
+      },
+      120,
+    ),
+  ]);
   if (!category.ok) {
     return {
       ok: false,
@@ -219,18 +233,6 @@ export async function createProductAction(
   }
 
   const supabase = admin;
-  const slug = await uniqueSlug(
-    input.slug,
-    async (candidate) => {
-      const { data } = await admin
-        .from("products")
-        .select("id")
-        .eq("slug", candidate)
-        .maybeSingle();
-      return Boolean(data);
-    },
-    120,
-  );
 
   // The product is inserted as a draft because publishing requires an image and
   // the image cannot be attached until the row exists. The requested publish
@@ -301,14 +303,21 @@ export async function createProductAction(
   let published = false;
   let publishWarning: "image_required" | "failed" | undefined;
   if (requestedPublish) {
-    const publishForm = new FormData();
-    publishForm.set("productId", product.id);
-    publishForm.set("publish", "true");
-    const publishResult = await setProductPublishedAction(publishForm);
-    if (publishResult.ok) published = true;
-    else if (publishResult.error === "no_image")
+    // Publishing needs an image. When the upload did not land there is nothing
+    // to publish, so report that immediately instead of spending another
+    // authenticated RPC round trip to be told the same thing.
+    if (media.count === 0) {
       publishWarning = "image_required";
-    else publishWarning = "failed";
+    } else {
+      const publishForm = new FormData();
+      publishForm.set("productId", product.id);
+      publishForm.set("publish", "true");
+      const publishResult = await setProductPublishedAction(publishForm);
+      if (publishResult.ok) published = true;
+      else if (publishResult.error === "no_image")
+        publishWarning = "image_required";
+      else publishWarning = "failed";
+    }
   }
 
   // SEO overrides live in `entity_seo`, not on the product row, and the product
@@ -318,37 +327,34 @@ export async function createProductAction(
   // this action does not touch the index itself.
   const seoTitle = input.seoTitle || null;
   const seoDescription = input.seoDescription || null;
-  let seoWarning: string | undefined;
 
-  if (seoTitle || seoDescription) {
-    const { error: seoError } = await supabase.from("entity_seo").upsert(
-      {
-        entity_type: "product",
-        entity_id: product.id,
-        locale: "en",
-        title: seoTitle,
-        description: seoDescription,
-        updated_by: auth.userId,
-      },
-      { onConflict: "entity_type,entity_id,locale" },
-    );
+  // The SEO upsert and the translation-index read are independent, so they share
+  // one round trip rather than extending the editor's wait one after the other.
+  const [seoResult, entryResult] = await Promise.all([
+    seoTitle || seoDescription
+      ? supabase.from("entity_seo").upsert(
+          {
+            entity_type: "product",
+            entity_id: product.id,
+            locale: "en",
+            title: seoTitle,
+            description: seoDescription,
+            updated_by: auth.userId,
+          },
+          { onConflict: "entity_type,entity_id,locale" },
+        )
+      : Promise.resolve({ error: null }),
+    // Count this product's own index entries and queued jobs. Counting the whole
+    // queue would report other editors' work as though it were this product's.
+    supabase
+      .from("translation_entries")
+      .select("id")
+      .eq("entity_type", "product")
+      .eq("entity_id", product.id),
+  ]);
 
-    if (seoError) {
-      // The product exists and is kept. Failing the whole action would be worse:
-      // the editor would retry and hit a duplicate-slug error for a product that
-      // was in fact created. The override did not save, so say so rather than
-      // reporting a success the editor cannot rely on.
-      seoWarning = "seo_write_failed";
-    }
-  }
-
-  // Count this product's own index entries and queued jobs. Counting the whole
-  // queue would report other editors' work as though it were this product's.
-  const { data: entryRows } = await supabase
-    .from("translation_entries")
-    .select("id")
-    .eq("entity_type", "product")
-    .eq("entity_id", product.id);
+  const seoWarning = seoResult.error ? "seo_write_failed" : undefined;
+  const entryRows = entryResult.data;
 
   const entryIds = (entryRows ?? []).map((row) => row.id);
   let queued = 0;

@@ -137,6 +137,7 @@ async function toggleInsight(
  */
 function revalidateFavoriteSurfaces() {
   revalidatePath("/[locale]/favorites", "page");
+  revalidatePath("/[locale]/account/[dashboard]/favorites", "page");
   revalidatePath("/[locale]/real-estate/listings", "page");
   revalidatePath("/[locale]/real-estate/favorites", "page");
   revalidatePath("/[locale]/[department]/store", "page");

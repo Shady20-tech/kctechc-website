@@ -80,7 +80,7 @@ export function dashboardNavSections(
       headingKey: "sectionActivity",
       items: [
         {
-          href: `/${locale}/real-estate/favorites`,
+          href: `${base}/favorites`,
           labelKey: "favorites",
           iconKey: "favorites",
         },

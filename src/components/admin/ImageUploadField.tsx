@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { compressImageFiles } from "@/lib/uploads/compress-image";
 import { exceedsSizeLimit } from "@/lib/uploads/limits";
 
 type Preview = { key: string; name: string; url: string; file: File };
@@ -51,6 +52,7 @@ export function ImageUploadField({
   const previewsRef = useRef<Preview[]>([]);
   const [previews, setPreviews] = useState<Preview[]>([]);
   const [tooLarge, setTooLarge] = useState(false);
+  const [optimising, setOptimising] = useState(false);
   const canPreview =
     typeof URL !== "undefined" && typeof URL.createObjectURL === "function";
   const canRemove = canPreview && typeof DataTransfer !== "undefined";
@@ -85,6 +87,30 @@ export function ImageUploadField({
       maxBytes !== undefined &&
         files.some((file) => exceedsSizeLimit(file, maxBytes)),
     );
+  }
+
+  async function chooseFiles(files: File[]) {
+    if (files.length === 0) {
+      setSelection([]);
+      return;
+    }
+    setOptimising(true);
+    try {
+      const optimised = await compressImageFiles(files);
+      setSelection(optimised);
+      // The input is what the form posts, so replace its FileList with the
+      // compressed files. Without `DataTransfer` the previews still show the
+      // optimised copies but the browser posts the originals; the server's
+      // validation remains the boundary either way.
+      const input = inputRef.current;
+      if (input && typeof DataTransfer !== "undefined") {
+        const transfer = new DataTransfer();
+        for (const file of optimised) transfer.items.add(file);
+        input.files = transfer.files;
+      }
+    } finally {
+      setOptimising(false);
+    }
   }
 
   function removeAt(index: number) {
@@ -126,7 +152,8 @@ export function ImageUploadField({
         accept={accept}
         multiple={multiple}
         required={required}
-        disabled={disabled}
+        disabled={disabled || optimising}
+        aria-busy={optimising}
         aria-describedby={[
           hint ? hintId : null,
           tooLarge && tooLargeMessage ? errorId : null,
@@ -135,7 +162,7 @@ export function ImageUploadField({
           .join(" ")}
         aria-invalid={tooLarge ? true : undefined}
         onChange={(event) => {
-          setSelection(Array.from(event.target.files ?? []));
+          void chooseFiles(Array.from(event.target.files ?? []));
         }}
         className="mt-1 block w-full text-sm text-body file:mr-3 file:rounded-field file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium"
       />

@@ -100,6 +100,7 @@ export const kycDocumentMetaSchema = z.object({
     "id_front",
     "id_back",
     "passport",
+    "drivers_license",
     "face_video",
     "proof_of_address",
     "other",

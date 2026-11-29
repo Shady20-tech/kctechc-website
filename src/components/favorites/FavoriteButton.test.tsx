@@ -73,6 +73,41 @@ describe("FavoriteButton", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("renders the saved heart in yellow and the unsaved heart in white", () => {
+    const { rerender } = render(
+      <FavoriteButton
+        locale="en"
+        entityType="product"
+        entityId="product-1"
+        returnPath="/en/store"
+        title="Solar kit"
+      />,
+    );
+
+    expect(document.querySelector(".lucide-heart")).toHaveClass("text-white");
+    expect(document.querySelector(".lucide-heart")).not.toHaveClass(
+      "text-yellow-400",
+    );
+
+    rerender(
+      <FavoriteButton
+        locale="en"
+        entityType="product"
+        entityId="product-1"
+        defaultSaved
+        returnPath="/en/store"
+        title="Solar kit"
+      />,
+    );
+
+    expect(document.querySelector(".lucide-heart")).toHaveClass(
+      "text-yellow-400",
+    );
+    expect(document.querySelector(".lucide-heart")).toHaveClass(
+      "fill-yellow-400",
+    );
+  });
+
   it("uses the saved state supplied by the server", () => {
     render(
       <FavoriteButton

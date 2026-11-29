@@ -3991,11 +3991,13 @@ export type Database = {
         | "id_front"
         | "id_back"
         | "passport"
+        | "drivers_license"
         | "face_video"
         | "proof_of_address"
         | "other";
       kyc_id_type:
         | "national_id_card"
+        | "drivers_license"
         | "international_passport"
         | "other_government_id";
       kyc_membership_type: "landlord" | "agent";
@@ -4321,12 +4323,14 @@ export const Constants = {
         "id_front",
         "id_back",
         "passport",
+        "drivers_license",
         "face_video",
         "proof_of_address",
         "other",
       ],
       kyc_id_type: [
         "national_id_card",
+        "drivers_license",
         "international_passport",
         "other_government_id",
       ],
