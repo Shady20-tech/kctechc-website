@@ -121,6 +121,7 @@ export function PackageCard({
         <PackageCartControls
           productId={productId}
           packageSlug={pkg.id}
+          packageSku={pkg.sku}
           locale={locale}
           requestHref={requestHref}
         />

@@ -203,7 +203,11 @@
     "referenceLabel": "Reference",
     "serviceLabel": "Which service?",
     "serviceHint": "Optional. Choose the service this relates to, if any.",
-    "serviceGeneral": "Not service specific"
+    "serviceHintNoDepartment": "Choose a department first to see the services it offers.",
+    "serviceHintNoOptions": "This department does not list specific services. Send your message and the team will route it.",
+    "serviceGeneral": "Not service specific",
+    "serviceGroupServices": "Services",
+    "serviceGroupPackages": "Solar packages"
   },
   "footer": {
     "company": "Company",
@@ -874,6 +878,8 @@
       "sentHeading": "Enquiry sent",
       "sentBody": "Thank you. The responsible agent will respond to the contact details you gave.",
       "errorHeading": "The enquiry could not be sent",
+      "unavailableHeading": "This property is no longer available",
+      "unavailableBody": "It has been withdrawn or let. Browse the other listings, or contact the team and we will suggest alternatives.",
       "errors": {
         "unconfigured": "Enquiries are not available at the moment. Please use the contact details on the contact page.",
         "invalid": "Please check the highlighted fields and try again.",
@@ -1974,6 +1980,7 @@
     "messageHeading": "Message",
     "detailsHeading": "Submitter details",
     "acquisitionPurposeLabel": "Purpose of acquisition",
+    "packageLabel": "Solar package",
     "consentLabel": "Consent recorded",
     "consentAt": "Consent recorded on {date}",
     "timelineHeading": "Timeline",
@@ -2609,6 +2616,7 @@
       "phone": "Phone",
       "department": "Department",
       "service": "Service",
+      "package": "Solar package",
       "source": "Source",
       "subject": "Subject",
       "message": "Message"

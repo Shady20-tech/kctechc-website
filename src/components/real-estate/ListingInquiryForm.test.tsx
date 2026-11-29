@@ -53,6 +53,8 @@ function labelsFor(locale: "en" | "fr"): ListingInquiryLabels {
     rateLimitedBody: t("realEstate.inquiry.errors.rate_limited"),
     unavailableTitle: t("realEstate.inquiry.errorHeading"),
     unavailableBody: t("realEstate.inquiry.errors.unconfigured"),
+    listingUnavailableTitle: t("realEstate.inquiry.unavailableHeading"),
+    listingUnavailableBody: t("realEstate.inquiry.unavailableBody"),
   };
 }
 

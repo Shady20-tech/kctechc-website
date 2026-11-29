@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
-import { STORE_PATH } from "@/lib/config/navigation";
+import { storePathFor } from "@/lib/config/redirects";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   addItemToCart,
@@ -13,6 +13,7 @@ import {
   setItemQuantity,
   writeCartToken,
 } from "@/lib/store/cart";
+import { cartPathFor } from "@/lib/store/product-path";
 
 /**
  * Cart Server Actions.
@@ -20,14 +21,14 @@ import {
  * Every action re-reads the price and stock from the database rather than
  * trusting the request. A price posted from the browser is not evidence of
  * anything: a visitor could set it to one franc. The only values taken from the
- * client are the product id and the quantity, and both are validated.
+ * client are identifiers and the quantity, and all are validated.
  *
  * Actions return a discriminated result instead of throwing, so the form can show
  * a message next to the button rather than triggering the error boundary.
  */
 
 export type CartActionResult =
-  | { ok: true; itemCount: number }
+  | { ok: true; itemCount: number; href: string }
   | { ok: false; error: string };
 
 function clampQuantity(value: unknown): number {
@@ -48,14 +49,73 @@ async function resolveCart(locale: Locale) {
   return cart;
 }
 
+/** The department a cart lives under, from its first line. */
+function cartDepartment(cart: { lines: { departmentSlug: string }[] }): string {
+  return cart.lines[0]?.departmentSlug ?? "digital-marketing";
+}
+
+/**
+ * Find a purchasable product by id, then by SKU, then by slug.
+ *
+ * The id is a build-time value baked into the page that rendered the button, and
+ * a reseed or a re-created product changes it while the product itself still
+ * exists. The SKU and the slug are stable, so they are the fallback that keeps an
+ * "Add to cart" button working instead of answering `unavailable` for a product
+ * the visitor is looking at.
+ */
+const CART_PRODUCT_SELECT =
+  "id, price_minor, currency, stock, publish_state, availability, product_categories ( slug, departments ( slug ) )";
+
+type CartProduct = {
+  id: string;
+  price_minor: number;
+  currency: string;
+  stock: number;
+  availability: string;
+  product_categories: {
+    slug: string;
+    departments: { slug: string } | null;
+  } | null;
+};
+
+async function findPurchasableProduct(
+  supabase: NonNullable<ReturnType<typeof createAdminClient>>,
+  input: { productId?: string; sku?: string; productSlug?: string },
+): Promise<CartProduct | null> {
+  const lookup = async (column: "id" | "sku" | "slug", value: string) => {
+    const { data } = await supabase
+      .from("products")
+      .select(CART_PRODUCT_SELECT)
+      .eq(column, value)
+      .eq("publish_state", "published")
+      .maybeSingle();
+    return (data as CartProduct | null) ?? null;
+  };
+
+  if (input.productId) {
+    const product = await lookup("id", input.productId);
+    if (product) return product;
+  }
+  if (input.sku) {
+    const product = await lookup("sku", input.sku);
+    if (product) return product;
+  }
+  if (input.productSlug) {
+    return lookup("slug", input.productSlug);
+  }
+  return null;
+}
+
 export async function addToCartAction(input: {
-  productId: string;
+  productId?: string;
+  sku?: string;
+  productSlug?: string;
   quantity?: number;
   locale: string;
 }): Promise<CartActionResult> {
   const locale: Locale = isLocale(input.locale) ? input.locale : "en";
 
-  if (!input.productId || typeof input.productId !== "string") {
+  if (!input.productId && !input.sku && !input.productSlug) {
     return { ok: false, error: "invalid_product" };
   }
 
@@ -63,13 +123,7 @@ export async function addToCartAction(input: {
   if (!supabase) return { ok: false, error: "unconfigured" };
 
   // The price and currency come from the database, never from the request.
-  const { data: product } = await supabase
-    .from("products")
-    .select("id, price_minor, currency, stock, publish_state, availability")
-    .eq("id", input.productId)
-    .eq("publish_state", "published")
-    .maybeSingle();
-
+  const product = await findPurchasableProduct(supabase, input);
   if (!product) return { ok: false, error: "unavailable" };
 
   if (product.stock <= 0 || product.availability === "discontinued") {
@@ -91,9 +145,20 @@ export async function addToCartAction(input: {
   if (!result.ok) return { ok: false, error: "write_failed" };
 
   const updated = await getCartByToken(cart.token);
-  revalidatePath(`/${locale}${STORE_PATH}/cart`);
 
-  return { ok: true, itemCount: updated?.itemCount ?? quantity };
+  // A cart belongs to the storefront of the product it holds, so the
+  // revalidation and the returned link both name that department. Revalidating
+  // only the default store would leave an Electrical Services cart serving the
+  // page it rendered before the item was added.
+  const departmentSlug =
+    product.product_categories?.departments?.slug ?? "digital-marketing";
+  revalidatePath(`/${locale}${storePathFor(departmentSlug)}/cart`);
+
+  return {
+    ok: true,
+    itemCount: updated?.itemCount ?? quantity,
+    href: cartPathFor(locale, departmentSlug),
+  };
 }
 
 export async function updateCartItemAction(input: {
@@ -122,8 +187,12 @@ export async function updateCartItemAction(input: {
   if (!result.ok) return { ok: false, error: "write_failed" };
 
   const updated = await getCartByToken(cart.token);
-  revalidatePath(`/${locale}${STORE_PATH}/cart`);
-  return { ok: true, itemCount: updated?.itemCount ?? 0 };
+  revalidatePath(`/${locale}${storePathFor(cartDepartment(cart))}/cart`);
+  return {
+    ok: true,
+    itemCount: updated?.itemCount ?? 0,
+    href: cartPathFor(locale, cartDepartment(cart)),
+  };
 }
 
 export async function removeCartItemAction(input: {
@@ -146,6 +215,10 @@ export async function removeCartItemAction(input: {
   if (!result.ok) return { ok: false, error: "write_failed" };
 
   const updated = await getCartByToken(cart.token);
-  revalidatePath(`/${locale}${STORE_PATH}/cart`);
-  return { ok: true, itemCount: updated?.itemCount ?? 0 };
+  revalidatePath(`/${locale}${storePathFor(cartDepartment(cart))}/cart`);
+  return {
+    ok: true,
+    itemCount: updated?.itemCount ?? 0,
+    href: cartPathFor(locale, cartDepartment(cart)),
+  };
 }

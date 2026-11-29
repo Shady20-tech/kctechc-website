@@ -4164,3 +4164,110 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **No interval or timer in the application reloads a dashboard page.** The only `setInterval` is the public gateway's rotating statement. The path that can replace a dashboard with another page is the auth guard redirecting after the Supabase session can no longer be refreshed. `SessionKeepalive` is mounted in both the customer dashboard and the admin console and pings the existing `/api/account/summary` endpoint every four minutes while the tab is visible, which gives the proxy the request it needs to rotate the session cookie. If a dashboard still reloads, check the Supabase JWT expiry/refresh-token configuration and the deployment proxy before changing application code.
 
 - **A keepalive ping must not touch page data or caches.** `/api/account/summary` is already `force-dynamic` with `cache-control: no-store`, returns only display fields, and is the same endpoint the public header uses. Do not replace it with a dashboard query or a cached route.
+
+### Contact-form services by department, and the solar package cart
+
+- **The contact form's service selector is built from the department, in the browser.**
+  `src/lib/inquiries/service-options.ts` is the model: `ServiceOptionsByDepartment` holds one
+  `{ slug, label, kind }` list per department, where `kind` is `"service"` or `"package"`. The page
+  loads every department's list and passes them to `ContactForm`, which keeps the chosen department
+  in `useState` and renders that department's options only. Previously the selector listed every
+  service of every department at once, so choosing "Real Estate" still offered "Search engine
+  optimisation".
+- **A solar package is not a service, and the inquiry stores it in its own column.** Electrical
+  Services lists the nine SAKO packages beside its services (they are brochure data, not `services`
+  rows), so a selected package is resolved with `findSolarPackage` and written to
+  `inquiries.package_id` — never to `service_id`, which would attach the enquiry to an unrelated
+  entity. `service_id` and `package_id` are resolved independently; an unresolvable slug is stored as
+  null rather than failing the submission, because losing a customer's message over a stale link is
+  worse than an untagged enquiry.
+- **`package_id` is inserted defensively.** The action retries the insert without the column when
+  PostgREST reports `PGRST204` (unknown column), so a deployment that serves the new action before
+  migration 88 is applied still stores the enquiry. Migration ordering is a deployment fact, not a
+  reason to drop a customer's message.
+- **Changing the department clears the chosen service**, because a service belongs to the department
+  it was chosen from and carrying it over submits a pair the server cannot resolve. Without
+  JavaScript the department select still submits; the service list simply stays as server-rendered,
+  which is the honest fallback rather than a broken control.
+
+- **The solar package "add to cart" button did nothing in production because the seeded product rows
+  had been deleted.** `PackageCartControls` resolves a package to a product id at request time, and
+  `/packages` still rendered a cart button when the lookup returned nothing, so the button posted a
+  null id and the action answered `unavailable` — a dead control with no message. Two independent
+  fixes:
+  - the control now offers the request-information link and no cart button when the catalogue has no
+    row for that package (`PackageCartControls.test.tsx` pins both states);
+  - migration `20260101000089_restore_solar_package_products.sql` re-inserts the nine published
+    products with their media, French content and localized slugs, then asserts all nine exist. It
+    is idempotent (`on conflict do nothing`, and the translation fill only targets blank French
+    rows), so it is safe to re-run.
+- **The drift happened because a product may be deleted without a super admin, and only the
+  department's own editors could unpublish.** Nothing tied the package pages to the store rows, so
+  losing a row was invisible. Migration 89 therefore also adds `products_protect_package_*`
+  triggers: a `KC-SOLAR-` product cannot be deleted or unpublished by any caller that carries a JWT
+  subject (console, Server Action, staff), while a trusted context (`auth.uid()` is null — psql, a
+  migration, a repair script) can still change it. Verified against a real database: the same
+  delete that produced the drift is now refused from a session and still allowed from a trusted
+  connection.
+- **A product id in the page is a build-time value.** `addToCartAction` now resolves the product by
+  id, then SKU, then slug, all restricted to `publish_state = 'published'`. A reseed or a re-created
+  row changes the id while the product still exists, and the fallback is what keeps an "Add to cart"
+  button working instead of answering `unavailable` for a product the visitor is looking at. The
+  price, currency and stock still come from the database, never from the request.
+
+- **An enquiry against a withdrawn listing is its own outcome, not a generic error.** The property
+  enquiry form used to collapse "the listing is no longer public" into `status: "error"`, which
+  renders "check the highlighted fields and try again" — advice that cannot work for a property
+  that has been let. `submitListingInquiry` now returns `listing_unavailable` and the form shows a
+  dedicated notice in both locales. This is the same rule as `cartErrorMessage`: a permanent fault
+  must not be dressed as retryable. `listing-inquiry-unavailable.test.ts` pins the state, the render
+  and the copy, since the lookup itself needs a database.
+
+- **A cart belongs to the storefront of the product it holds, so its paths are department-scoped.**
+  `addToCartAction`, `updateCartItemAction`, `removeCartItemAction` and `checkout-actions` now build
+  their revalidation and redirect paths with `storePathFor(departmentSlug)` / `cartPathFor`, taking
+  the department from the cart's first line. They previously revalidated the default Digital
+  Marketing store, so an Electrical Services cart served the page it had rendered before the item
+  was added, and checkout redirected into the wrong storefront. `cart-department-routing.test.ts`
+  pins the rule.
+- **The order confirmation and cart links were already department-aware** (`product-path.ts`); the
+  actions were the missing half. Keep the two in step: a new action that touches the cart must name
+  the department it belongs to.
+
+### Fresh-database findings from this audit
+
+- **`20260101000082_invalid_image_reference_cleanup.sql` named the wrong table and could never
+  apply.** It wrote `update public.listing_submissions set evidence_path = null`, but
+  `evidence_path` lives on `listing_owner_authorizations` (migration 58); the statement aborts with
+  `column "evidence_path" does not exist`, which fails the whole migration set on a fresh database.
+  Fixed in both the cleanup and its verification block, and
+  `image-reference-cleanup-migration.test.ts` now asserts the owning table so the name cannot drift
+  back.
+- **`20260101000080_searchable_taxonomy.sql` cannot be applied to a fresh database either, and is
+  deliberately left as-is pending a behaviour decision.** Its generated column casts enums with
+  `property_kind::text`, and PostgreSQL rejects that: the cast is implemented by `enum_out`, which
+  is `stable`, not `immutable`. A stored generated column may only call immutable functions, so the
+  statement raises `generation expression is not immutable`. The wrapper that fixes it was written
+  and proven (`create function public.immutable_enum_text(anyenum) … immutable`, then
+  `replace(public.immutable_enum_text(property_kind), '_', ' ')`) — the same device
+  `immutable_array_to_string` already uses — but applying it also makes the migration's synonym arm
+  live, and that arm matches French vocabulary under the English locale, which contradicts
+  `supabase/validate/20_real_estate_platform_behaviour.sql`'s assertion that a French-only word does
+  not match under `en`. So the fix is a search-behaviour change that needs its own decision
+  (locale-scope the synonyms, or accept them in both locales and update the assertion), not a
+  side effect of a contact-form change. **Until it is resolved, a fresh database cannot be built
+  from `supabase/migrations/` alone.** `validate/160_searchable_taxonomy_behaviour.sql` is also
+  written against a slug scheme that does not exist (`SW`, `SW-FAKO`, `SW-FAKO-LIMBE`; the dataset
+  uses `fako`, `limbe-1st`, …), so it fails before reaching its assertions.
+- **Two validate scripts had drifted behind the schema and were fixed here**: `30_…` did not
+  allow-list `is_real_estate_staff()` (migration 75) and so failed its subset assertion, and
+  `10_…` still inserted `products.gtin`, which migration 78 replaced with `product_reference`.
+  `150_…` and `20_…` still fail for reasons unrelated to this change: the order fixture omits the
+  delivery address the `orders_delivery_requires_address` check now requires, and `20_…` is
+  downstream of the migration-80 defect.
+- **The harness runs on PostgreSQL 17 when one is installed**: `sudo apt-get install
+  postgresql-17 postgresql-17-postgis-3 postgresql-contrib-17`, `initdb` into `/tmp/pgdata`, start
+  with `-k /tmp/pgsock`, copy `supabase/{migrations,validate}` to `/tmp` and `chown` it to
+  `postgres` (that user cannot read the workspace), then apply `00_supabase_shim.sql` followed by
+  the migrations in filename order. On that database, with migration 80 skipped, migrations 1-79 and
+  81-89 apply and 14 of the 17 validate scripts pass.

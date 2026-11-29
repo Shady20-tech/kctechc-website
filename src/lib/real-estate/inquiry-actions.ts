@@ -126,7 +126,11 @@ export async function submitListingInquiry(
     .in("status", ["published", "under_offer"])
     .maybeSingle();
 
-  if (!listing) return { status: "error" };
+  // The listing is gone or no longer public. That is permanent for this page, so
+  // it is reported as its own state: "please try again" would send the visitor
+  // into a loop that cannot succeed, and the honest answer is that the property
+  // is no longer available.
+  if (!listing) return { status: "listing_unavailable" };
 
   const departmentId = await resolveDepartmentId(admin);
   const reference = generateReference();

@@ -3,7 +3,9 @@
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { serverEnv } from "@/lib/config/server-env";
+import { findSolarPackage } from "@/lib/content/solar-packages";
 import { sendInquiryNotification } from "@/lib/email/send";
+import { createTranslator } from "@/lib/i18n/translator";
 import { verifySubmission } from "@/lib/security/bot-verification";
 import { recordAudit } from "@/lib/security/audit";
 import { checkRateLimit, clientKeyFrom } from "@/lib/security/rate-limit";
@@ -133,14 +135,25 @@ export async function submitInquiry(
     serviceId = service?.id ?? null;
   }
 
+  // Electrical Services lists its solar packages in the same selector, so a
+  // value that is not a service may be a bundled package. Packages are brochure
+  // data, not `services` rows, so they are resolved here and stored in their own
+  // column; recording one as a service would attach it to the wrong entity.
+  const solarPackage =
+    !serviceId && serviceSlug && departmentSlug === "electrical-services"
+      ? findSolarPackage(serviceSlug)
+      : undefined;
+  const packageId = solarPackage?.id ?? null;
+  const tagged = Boolean(serviceId ?? packageId);
+
   const reference = generateReference();
 
-  const { error } = await admin.from("inquiries").insert({
+  const inquiryRow = {
     reference,
-    status: "new",
+    status: "new" as const,
     // A tagged submission is recorded as a service inquiry so the inbox can
     // separate it from general contact traffic.
-    source: serviceId ? "service_inquiry" : "contact_form",
+    source: tagged ? ("service_inquiry" as const) : ("contact_form" as const),
     department_id: departmentId,
     service_id: serviceId,
     locale: parsed.data.locale,
@@ -153,9 +166,31 @@ export async function submitInquiry(
     consent_at: new Date().toISOString(),
     ip_hash: hashIp(clientIp ?? "unknown"),
     user_agent: requestHeaders.get("user-agent")?.slice(0, 500) ?? null,
-  });
+  };
 
-  if (error) return { status: "error" };
+  let insertError = (
+    await admin
+      .from("inquiries")
+      .insert({ ...inquiryRow, package_id: packageId })
+  ).error;
+
+  // `package_id` ships with its own migration. A deployment that serves this
+  // action before that migration is applied must still store the inquiry — an
+  // unknown column is a deployment-ordering fact, not a reason to lose a
+  // customer's message — so the row is retried without it.
+  if (
+    insertError &&
+    packageId &&
+    (insertError.code === "PGRST204" ||
+      /package_id/.test(insertError.message ?? ""))
+  ) {
+    console.warn(
+      `[inquiries] package_id column missing; storing ${reference} without it`,
+    );
+    insertError = (await admin.from("inquiries").insert(inquiryRow)).error;
+  }
+
+  if (insertError) return { status: "error" };
 
   // Audited after the row is stored, so the trail can never claim a submission
   // that was not persisted. No PII is placed in the metadata.
@@ -165,9 +200,10 @@ export async function submitInquiry(
     entityType: "inquiry",
     entityId: reference,
     metadata: {
-      source: serviceId ? "service_inquiry" : "contact_form",
+      source: tagged ? "service_inquiry" : "contact_form",
       department: departmentSlug || null,
       service: serviceId ? serviceSlug : null,
+      package: packageId,
       locale: parsed.data.locale,
     },
   });
@@ -185,7 +221,12 @@ export async function submitInquiry(
     message: parsed.data.message,
     department: departmentSlug || null,
     service: serviceId ? serviceSlug : null,
-    source: serviceId ? "service_inquiry" : "contact_form",
+    package: solarPackage
+      ? createTranslator(parsed.data.locale).t(
+          `solarPackages.items.${solarPackage.id}.name`,
+        )
+      : null,
+    source: tagged ? "service_inquiry" : "contact_form",
     locale: parsed.data.locale,
   });
   if (!notification.ok) {

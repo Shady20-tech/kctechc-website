@@ -106,6 +106,8 @@ export async function getCrmInquiry(id: string): Promise<{
   consentAt: string | null;
   phone: string | null;
   serviceId: string | null;
+  /** The bundled solar package the enquiry is about, when one was chosen. */
+  packageId: string | null;
   locality: string | null;
   regionId: string | null;
   acquisitionPurpose: string | null;
@@ -117,7 +119,7 @@ export async function getCrmInquiry(id: string): Promise<{
   const { data, error } = await supabase
     .from("inquiries")
     .select(
-      "id, reference, status, source, inquiry_type, priority, department_id, assigned_to, locale, full_name, email, phone, subject, message, consent_given, consent_at, created_at, updated_at, last_activity_at, responded_at, closed_at, assigned_at, service_id, locality, region_id, acquisition_purpose",
+      "id, reference, status, source, inquiry_type, priority, department_id, assigned_to, locale, full_name, email, phone, subject, message, consent_given, consent_at, created_at, updated_at, last_activity_at, responded_at, closed_at, assigned_at, service_id, package_id, locality, region_id, acquisition_purpose",
     )
     .eq("id", id)
     .maybeSingle();
@@ -176,6 +178,7 @@ export async function getCrmInquiry(id: string): Promise<{
     consentAt: data.consent_at,
     phone: data.phone,
     serviceId: data.service_id,
+    packageId: data.package_id,
     locality: data.locality,
     regionId: data.region_id,
     /** Stated on a property enquiry; null for every other source. */

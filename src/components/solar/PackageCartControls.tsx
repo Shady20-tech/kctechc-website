@@ -20,9 +20,11 @@ import { cartErrorMessage } from "@/lib/store/cart-error-messages";
  * request. The product id is resolved server-side from the package, so this
  * component cannot be used to add an arbitrary product.
  *
- * When no product row exists yet (an unseeded deployment), the control does not
- * pretend to work: it hides the cart button and offers the request-info path
- * instead, which stores an inquiry rather than a phantom order.
+ * When no product row exists (a deployment whose catalogue has not been seeded,
+ * or one where the row was removed), the control does not pretend to work: it
+ * hides the cart button and offers the request-info path instead, which stores an
+ * inquiry rather than a phantom order. The SKU travels with the request as well,
+ * so a stale product id can never make a real product look unavailable.
  *
  * The confirmation is announced through a live region so a screen-reader user
  * learns the package was added without the layout moving.
@@ -30,11 +32,13 @@ import { cartErrorMessage } from "@/lib/store/cart-error-messages";
 export function PackageCartControls({
   productId,
   packageSlug,
+  packageSku,
   locale,
   requestHref,
 }: {
   productId: string | null;
   packageSlug: string;
+  packageSku: string;
   locale: Locale;
   requestHref: string;
 }) {
@@ -43,7 +47,10 @@ export function PackageCartControls({
   const [added, setAdded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const cartHref = `/${locale}${storePathFor("electrical-services")}/cart`;
+  const defaultCartHref = `/${locale}${storePathFor("electrical-services")}/cart`;
+  // The action answers with the cart path for the department the product belongs
+  // to, which is authoritative; this fallback only covers the pre-add render.
+  const [cartHref, setCartHref] = useState(defaultCartHref);
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -58,12 +65,19 @@ export function PackageCartControls({
             startTransition(async () => {
               const result = await addToCartAction({
                 productId,
+                sku: packageSku,
                 quantity: 1,
                 locale,
               });
               if (result.ok) {
                 setAdded(true);
-                setCartSummary({ itemCount: result.itemCount });
+                setCartHref(result.href);
+                // Publish the href too, so the header cart icon points at this
+                // department's cart before its own summary fetch resolves.
+                setCartSummary({
+                  itemCount: result.itemCount,
+                  href: result.href,
+                });
               } else setError(cartErrorMessage(result.error, t));
             });
           }}

@@ -15,8 +15,15 @@ import {
   type DepartmentSlug,
 } from "@/lib/config/site";
 import { getSiteContent } from "@/lib/config/site-content";
-import { findSolarPackage } from "@/lib/content/solar-packages";
+import { departmentHasServices } from "@/lib/content/defaults";
+import { findSolarPackage, SOLAR_PACKAGES } from "@/lib/content/solar-packages";
 import { loadServices } from "@/lib/content/loaders";
+import {
+  isServiceOption,
+  solarPackageOptions,
+  type ServiceOption,
+  type ServiceOptionsByDepartment,
+} from "@/lib/inquiries/service-options";
 import { isLocale, LOCALES, type Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
 import { buildMetadata } from "@/lib/seo/metadata";
@@ -80,20 +87,37 @@ export default async function ContactPage({
   const defaultDepartment: DepartmentSlug | undefined =
     department && isDepartmentSlug(department) ? department : undefined;
 
-  // Service options come from the published catalogue of the selected department.
-  // Only a service that is actually published can be pre-selected, so a stale
-  // `?service=` link cannot put a value in the form that the server would reject.
-  const serviceOptions = defaultDepartment
-    ? (await loadServices(defaultDepartment, resolved)).map((entry) => ({
-        slug: entry.slug,
-        label: entry.title,
-      }))
-    : [];
-
-  const defaultService =
-    service && serviceOptions.some((option) => option.slug === service)
-      ? service
-      : undefined;
+  // Service options come from the published catalogue of *every* department, so
+  // changing the department in the form can filter the selector without a page
+  // load. A department with no services (Real Estate) offers an empty list.
+  //
+  // Electrical Services also lists its SAKO solar packages beside its services:
+  // they are what many visitors contact that department about, and a package is
+  // a distinct entity from a service, so it is submitted as `service` and
+  // resolved as a package by the action.
+  const serviceOptionsByDepartment = Object.fromEntries(
+    await Promise.all(
+      DEPARTMENTS.map(async (entry) => {
+        if (!departmentHasServices(entry.slug)) {
+          return [entry.slug, []] as const;
+        }
+        const services = await loadServices(entry.slug, resolved);
+        const options: ServiceOption[] = services.map((service) => ({
+          slug: service.slug,
+          label: service.title,
+          kind: "service",
+        }));
+        if (entry.slug === "electrical-services") {
+          options.push(
+            ...solarPackageOptions(SOLAR_PACKAGES, (id) =>
+              t(`solarPackages.items.${id}.name`),
+            ),
+          );
+        }
+        return [entry.slug, options] as const;
+      }),
+    ),
+  ) as ServiceOptionsByDepartment;
 
   // A `?package=` link from a solar package card pre-fills the subject and
   // message so the visitor only has to add their details. The package is
@@ -101,6 +125,23 @@ export default async function ContactPage({
   // same keys the card uses, so the prefill cannot disagree with the offer. An
   // unknown id is ignored rather than put in the form.
   const requestedPackage = packageId ? findSolarPackage(packageId) : undefined;
+
+  const optionsForDepartment = defaultDepartment
+    ? serviceOptionsByDepartment[defaultDepartment]
+    : [];
+
+  // Only a value the selected department actually offers can be pre-selected,
+  // so a stale or hand-edited link cannot put a value in the form that the
+  // server would then ignore.
+  const defaultService =
+    service && isServiceOption(optionsForDepartment, service)
+      ? service
+      : requestedPackage &&
+          defaultDepartment === "electrical-services" &&
+          isServiceOption(optionsForDepartment, requestedPackage.id)
+        ? requestedPackage.id
+        : undefined;
+
   const defaultSubject = requestedPackage
     ? t("solarPackages.labels.requestSubject", {
         name: t(`solarPackages.items.${requestedPackage.id}.name`),
@@ -177,7 +218,7 @@ export default async function ContactPage({
               defaultService={defaultService}
               defaultSubject={defaultSubject}
               defaultMessage={defaultMessage}
-              serviceOptions={serviceOptions}
+              serviceOptionsByDepartment={serviceOptionsByDepartment}
               departmentLabels={departmentLabels}
               validationMessages={validationMessages}
               labels={{
@@ -195,7 +236,11 @@ export default async function ContactPage({
                 departmentGeneral: t("contact.departmentGeneral"),
                 serviceLabel: t("contact.serviceLabel"),
                 serviceHint: t("contact.serviceHint"),
+                serviceHintNoDepartment: t("contact.serviceHintNoDepartment"),
+                serviceHintNoOptions: t("contact.serviceHintNoOptions"),
                 serviceGeneral: t("contact.serviceGeneral"),
+                serviceGroupServices: t("contact.serviceGroupServices"),
+                serviceGroupPackages: t("contact.serviceGroupPackages"),
                 subjectLabel: t("contact.subjectLabel"),
                 subjectPlaceholder: t("contact.subjectPlaceholder"),
                 messageLabel: t("contact.messageLabel"),

@@ -50,6 +50,8 @@ export type ListingInquiryLabels = {
   rateLimitedTitle: string;
   rateLimitedBody: string;
   unavailableTitle: string;
+  listingUnavailableTitle: string;
+  listingUnavailableBody: string;
   unavailableBody: string;
 };
 
@@ -126,6 +128,14 @@ export function ListingInquiryForm({
         <div className="mt-6">
           <Alert tone="info" title={labels.unavailableTitle}>
             {labels.unavailableBody}
+          </Alert>
+        </div>
+      ) : null}
+
+      {state.status === "listing_unavailable" ? (
+        <div className="mt-6">
+          <Alert tone="warning" title={labels.listingUnavailableTitle}>
+            {labels.listingUnavailableBody}
           </Alert>
         </div>
       ) : null}

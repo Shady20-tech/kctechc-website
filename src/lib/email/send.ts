@@ -115,6 +115,8 @@ export async function sendInquiryNotification(input: {
   message: string;
   department: string | null;
   service: string | null;
+  /** Localized solar package name, when the enquiry is about a package. */
+  package?: string | null;
   source: string;
   locale: Locale;
 }): Promise<EmailResult> {
@@ -126,6 +128,9 @@ export async function sendInquiryNotification(input: {
     { label: t("email.inquiry.phone"), value: input.phone ?? "" },
     { label: t("email.inquiry.department"), value: input.department ?? "" },
     { label: t("email.inquiry.service"), value: input.service ?? "" },
+    ...(input.package
+      ? [{ label: t("email.inquiry.package"), value: input.package }]
+      : []),
     { label: t("email.inquiry.source"), value: input.source },
     { label: t("email.inquiry.subject"), value: input.subject },
     { label: t("email.inquiry.message"), value: input.message },
@@ -192,7 +197,11 @@ export async function sendOrderNotificationToAdmin(input: {
   fulfillmentLabel: string;
   addressLines: readonly string[];
   deliveryNote: string | null;
-  items: readonly { title: string; quantity: number; lineTotalFormatted: string }[];
+  items: readonly {
+    title: string;
+    quantity: number;
+    lineTotalFormatted: string;
+  }[];
   totalFormatted: string;
   currency: string;
   locale: Locale;
@@ -206,8 +215,7 @@ export async function sendOrderNotificationToAdmin(input: {
 
   const itemLines = input.items
     .map(
-      (item) =>
-        `${item.title} × ${item.quantity} — ${item.lineTotalFormatted}`,
+      (item) => `${item.title} × ${item.quantity} — ${item.lineTotalFormatted}`,
     )
     .join("\n");
 

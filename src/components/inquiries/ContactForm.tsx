@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import {
@@ -11,6 +11,10 @@ import {
 } from "@/components/ui/Form";
 import { Spinner } from "@/components/ui/Loading";
 import { DEPARTMENTS, type DepartmentSlug } from "@/lib/config/site";
+import type {
+  ServiceOption,
+  ServiceOptionsByDepartment,
+} from "@/lib/inquiries/service-options";
 import type { Locale } from "@/lib/i18n/locales";
 import { submitInquiry } from "@/lib/inquiries/actions";
 import type { InquiryState } from "@/lib/validation/inquiry";
@@ -30,7 +34,11 @@ export type ContactFormLabels = {
   departmentGeneral: string;
   serviceLabel: string;
   serviceHint: string;
+  serviceHintNoDepartment: string;
+  serviceHintNoOptions: string;
   serviceGeneral: string;
+  serviceGroupServices: string;
+  serviceGroupPackages: string;
   subjectLabel: string;
   subjectPlaceholder: string;
   messageLabel: string;
@@ -66,7 +74,7 @@ export function ContactForm({
   locale,
   labels,
   departmentLabels,
-  serviceOptions,
+  serviceOptionsByDepartment,
   validationMessages,
   defaultDepartment,
   defaultService,
@@ -76,7 +84,7 @@ export function ContactForm({
   locale: Locale;
   labels: ContactFormLabels;
   departmentLabels: Record<DepartmentSlug, string>;
-  serviceOptions: readonly { slug: string; label: string }[];
+  serviceOptionsByDepartment: ServiceOptionsByDepartment;
   validationMessages: Record<string, string>;
   defaultDepartment?: DepartmentSlug;
   defaultService?: string;
@@ -88,6 +96,19 @@ export function ContactForm({
     submitInquiry,
     INITIAL_STATE,
   );
+
+  // The department and its service are held in local state so choosing a
+  // department narrows the service list immediately. Without JavaScript the
+  // department select still submits; the service list then simply stays as it
+  // was rendered, which is the honest fallback rather than a broken control.
+  const [department, setDepartment] = useState<string>(defaultDepartment ?? "");
+  const [service, setService] = useState<string>(defaultService ?? "");
+
+  const options: readonly ServiceOption[] =
+    serviceOptionsByDepartment[department as DepartmentSlug] ?? [];
+  const serviceChoices = options.filter((option) => option.kind === "service");
+  const packageChoices = options.filter((option) => option.kind === "package");
+  const hasOptions = options.length > 0;
 
   const message = (key: string | undefined) =>
     key
@@ -210,13 +231,19 @@ export function ContactForm({
           name="department"
           label={labels.departmentLabel}
           hint={labels.departmentHint}
-          defaultValue={defaultDepartment ?? ""}
+          value={department}
+          onChange={(event) => {
+            setDepartment(event.currentTarget.value);
+            // A service belongs to the department that was just replaced, so
+            // carrying it over would submit a pair the server cannot resolve.
+            setService("");
+          }}
           error={message(fieldErrors.department)}
         >
           <option value="">{labels.departmentGeneral}</option>
-          {DEPARTMENTS.map((department) => (
-            <option key={department.slug} value={department.slug}>
-              {departmentLabels[department.slug]}
+          {DEPARTMENTS.map((entry) => (
+            <option key={entry.slug} value={entry.slug}>
+              {departmentLabels[entry.slug]}
             </option>
           ))}
         </SelectField>
@@ -225,16 +252,37 @@ export function ContactForm({
           id="service"
           name="service"
           label={labels.serviceLabel}
-          hint={labels.serviceHint}
-          defaultValue={defaultService ?? ""}
+          hint={
+            !department
+              ? labels.serviceHintNoDepartment
+              : hasOptions
+                ? labels.serviceHint
+                : labels.serviceHintNoOptions
+          }
+          value={service}
+          disabled={!hasOptions}
+          onChange={(event) => setService(event.currentTarget.value)}
           error={message(fieldErrors.service)}
         >
           <option value="">{labels.serviceGeneral}</option>
-          {serviceOptions.map((service) => (
-            <option key={service.slug} value={service.slug}>
-              {service.label}
-            </option>
-          ))}
+          {serviceChoices.length > 0 ? (
+            <optgroup label={labels.serviceGroupServices}>
+              {serviceChoices.map((option) => (
+                <option key={option.slug} value={option.slug}>
+                  {option.label}
+                </option>
+              ))}
+            </optgroup>
+          ) : null}
+          {packageChoices.length > 0 ? (
+            <optgroup label={labels.serviceGroupPackages}>
+              {packageChoices.map((option) => (
+                <option key={option.slug} value={option.slug}>
+                  {option.label}
+                </option>
+              ))}
+            </optgroup>
+          ) : null}
         </SelectField>
 
         <TextField

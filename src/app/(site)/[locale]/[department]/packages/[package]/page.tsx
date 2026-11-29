@@ -227,6 +227,7 @@ export default async function SolarPackageDetailPage({
               <PackageCartControls
                 productId={productId}
                 packageSlug={pkg.id}
+                packageSku={pkg.sku}
                 locale={resolved}
                 requestHref={requestHref}
               />

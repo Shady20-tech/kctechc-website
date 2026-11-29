@@ -203,7 +203,11 @@
     "referenceLabel": "Référence",
     "serviceLabel": "Quel service ?",
     "serviceHint": "Facultatif. Choisissez le service concerné, le cas échéant.",
-    "serviceGeneral": "Non lié à un service"
+    "serviceHintNoDepartment": "Choisissez d'abord un département pour voir les services proposés.",
+    "serviceHintNoOptions": "Ce département ne liste pas de services spécifiques. Envoyez votre message et l'équipe l'orientera.",
+    "serviceGeneral": "Non lié à un service",
+    "serviceGroupServices": "Services",
+    "serviceGroupPackages": "Kits solaires"
   },
   "footer": {
     "company": "Entreprise",
@@ -874,6 +878,8 @@
       "sentHeading": "Demande envoyée",
       "sentBody": "Merci. L'agent responsable répondra aux coordonnées que vous avez indiquées.",
       "errorHeading": "La demande n'a pas pu être envoyée",
+      "unavailableHeading": "Ce bien n'est plus disponible",
+      "unavailableBody": "Il a été retiré ou loué. Parcourez les autres annonces, ou contactez l'équipe et nous vous proposerons des alternatives.",
       "errors": {
         "unconfigured": "Les demandes ne sont pas disponibles pour le moment. Utilisez les coordonnées de la page contact.",
         "invalid": "Vérifiez les champs signalés et réessayez.",
@@ -1974,6 +1980,7 @@
     "messageHeading": "Message",
     "detailsHeading": "Coordonnées du demandeur",
     "acquisitionPurposeLabel": "Objet de l'acquisition",
+    "packageLabel": "Kit solaire",
     "consentLabel": "Consentement enregistré",
     "consentAt": "Consentement enregistré le {date}",
     "timelineHeading": "Chronologie",
@@ -2609,6 +2616,7 @@
       "phone": "Téléphone",
       "department": "Département",
       "service": "Service",
+      "package": "Kit solaire",
       "source": "Source",
       "subject": "Objet",
       "message": "Message"

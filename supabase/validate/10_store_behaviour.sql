@@ -88,11 +88,11 @@ $$;
 -- -----------------------------------------------------------------------------
 insert into public.products (
   category_id, slug, sku, title, short_description, description,
-  price_minor, stock, brand, gtin, publish_state
+  price_minor, stock, brand, publish_state
 )
 select id, 'thinkpad-x1', 'KC-TPX1-01', 'ThinkPad X1 Carbon',
        'A lightweight business laptop.', 'A lightweight business laptop with a 14-inch display.',
-       850000, 5, 'Lenovo', '4006381333931', 'draft'
+       850000, 5, 'Lenovo', 'draft'
 from public.product_categories where slug = 'laptops'
 on conflict (slug) do nothing;
 

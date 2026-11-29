@@ -21,11 +21,18 @@ import { cartErrorMessage } from "@/lib/store/cart-error-messages";
  */
 export function AddToCartButton({
   productId,
+  productSlug,
   locale,
   disabled = false,
   disabledReason,
 }: {
   productId: string;
+  /**
+   * The stable public slug. The action falls back to it when the baked product
+   * id no longer resolves, so a reseeded catalogue cannot turn a visible product
+   * into "unavailable".
+   */
+  productSlug?: string;
   locale: Locale;
   disabled?: boolean;
   disabledReason?: string;
@@ -57,14 +64,20 @@ export function AddToCartButton({
           startTransition(async () => {
             const result = await addToCartAction({
               productId,
+              productSlug,
               quantity: 1,
               locale,
             });
             if (result.ok) {
               setAdded(true);
-              // Update the header badge immediately; the header was rendered
-              // before this item was added and no navigation follows.
-              setCartSummary({ itemCount: result.itemCount });
+              // Update the header badge and its link immediately; the header was
+              // rendered before this item was added and no navigation follows,
+              // so without the href it would keep pointing at the default store
+              // while the cart now lives under this product's department.
+              setCartSummary({
+                itemCount: result.itemCount,
+                href: result.href,
+              });
             } else {
               setError(cartErrorMessage(result.error, t));
             }

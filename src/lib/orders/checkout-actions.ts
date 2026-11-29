@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { STORE_PATH } from "@/lib/config/navigation";
+import { storePathFor } from "@/lib/config/redirects";
 import { getAuthState } from "@/lib/auth/session";
 import { checkRateLimit, submissionKeyFrom } from "@/lib/security/rate-limit";
 import { recordAudit } from "@/lib/security/audit";
@@ -252,8 +252,15 @@ export async function submitCheckout(
     );
   }
 
-  revalidatePath(`/${input.locale}${STORE_PATH}/cart`);
-  revalidatePath(`/${input.locale}${STORE_PATH}/orders`);
+  // The order belongs to the storefront of the department it was placed in, so
+  // both the revalidated paths and the confirmation URL name that department.
+  // A solar package ordered from Electrical Services must land on the Electrical
+  // Services order page, not on the Digital Marketing one.
+  const storePath = storePathFor(
+    cart.lines[0]?.departmentSlug ?? "digital-marketing",
+  );
+  revalidatePath(`/${input.locale}${storePath}/cart`);
+  revalidatePath(`/${input.locale}${storePath}/orders`);
 
   // Hand the browser to the confirmation page from the server.
   //
@@ -261,6 +268,6 @@ export async function submitCheckout(
   // re-render into its empty-cart branch before a client-side effect on the form
   // could navigate. The form is unmounted by that re-render, so `redirect` here —
   // which Next.js turns into the action's response — is the reliable hop.
-  const orderPath = `/${input.locale}${STORE_PATH}/orders/${encodeURIComponent(order.reference)}`;
+  const orderPath = `/${input.locale}${storePath}/orders/${encodeURIComponent(order.reference)}`;
   redirect(orderPath);
 }

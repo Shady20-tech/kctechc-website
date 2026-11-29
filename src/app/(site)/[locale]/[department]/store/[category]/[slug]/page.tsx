@@ -284,6 +284,7 @@ export default async function ProductDetailPage({
             <div className="mt-8">
               <AddToCartButton
                 productId={product.id}
+                productSlug={product.slug}
                 locale={resolved}
                 disabled={!purchasable}
               />

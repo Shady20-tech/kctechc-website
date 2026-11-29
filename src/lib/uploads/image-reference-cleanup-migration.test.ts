@@ -47,13 +47,22 @@ describe("invalid image reference cleanup migration", () => {
       "profiles",
       "agent_profiles",
       "insights",
-      "listing_submissions",
+      "listing_owner_authorizations",
       "entity_seo",
       "seo_metadata",
       "site_settings",
     ]) {
       expect(sql, `cleanup for ${table}`).toContain(table);
     }
+  });
+
+  it("targets the table that actually owns the evidence column", () => {
+    // The cleanup named `listing_submissions.evidence_path`, but that column
+    // lives on `listing_owner_authorizations` (migration 58). A table name that
+    // does not exist aborts the whole migration on a fresh database, and this
+    // list is what pinned the wrong name, so the ownership is asserted here.
+    expect(sql).toContain("public.listing_owner_authorizations");
+    expect(sql).not.toContain("public.listing_submissions");
   });
 
   it("recognises an absolute URL as well as the reported Imgur value", () => {

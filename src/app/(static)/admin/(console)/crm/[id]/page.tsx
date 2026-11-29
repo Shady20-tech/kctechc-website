@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { PageIntro } from "@/components/ui/PageIntro";
 import { requireAdmin } from "@/lib/auth/guards";
+import { findSolarPackage } from "@/lib/content/solar-packages";
 import { getCrmInquiry, listAssignees } from "@/lib/crm/queries";
 import { createTranslator } from "@/lib/i18n/translator";
 
@@ -129,6 +130,16 @@ export default async function AdminCrmDetailPage({
                   value={t(
                     `realEstate.acquisitionPurpose.${inquiry.acquisitionPurpose}`,
                   )}
+                />
+              ) : null}
+              {inquiry.packageId ? (
+                <Detail
+                  label={t("adminCrm.packageLabel")}
+                  value={
+                    findSolarPackage(inquiry.packageId)
+                      ? t(`solarPackages.items.${inquiry.packageId}.name`)
+                      : inquiry.packageId
+                  }
                 />
               ) : null}
               <Detail

@@ -739,6 +739,7 @@ export type Database = {
           locale: Database["public"]["Enums"]["locale_code"];
           locality: string | null;
           message: string;
+          package_id: string | null;
           phone: string | null;
           preferred_contact: string | null;
           priority: Database["public"]["Enums"]["inquiry_priority"];
@@ -774,6 +775,7 @@ export type Database = {
           locale?: Database["public"]["Enums"]["locale_code"];
           locality?: string | null;
           message: string;
+          package_id?: string | null;
           phone?: string | null;
           preferred_contact?: string | null;
           priority?: Database["public"]["Enums"]["inquiry_priority"];
@@ -809,6 +811,7 @@ export type Database = {
           locale?: Database["public"]["Enums"]["locale_code"];
           locality?: string | null;
           message?: string;
+          package_id?: string | null;
           phone?: string | null;
           preferred_contact?: string | null;
           priority?: Database["public"]["Enums"]["inquiry_priority"];

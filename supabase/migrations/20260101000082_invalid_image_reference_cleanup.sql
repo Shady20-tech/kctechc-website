@@ -84,7 +84,7 @@ where cover_image_path ~* '^[a-z][a-z0-9+.-]*://'
    or cover_image_path ~* 'imgur\.com/undefined'
    or cover_image_path = 'undefined';
 
-update public.listing_submissions
+update public.listing_owner_authorizations
 set evidence_path = null
 where evidence_path ~* '^[a-z][a-z0-9+.-]*://'
    or evidence_path ~* 'imgur\.com/undefined'
@@ -162,7 +162,7 @@ begin
     union all
     select 1 from public.insights where cover_image_path ~* 'imgur\.com/undefined'
     union all
-    select 1 from public.listing_submissions where evidence_path ~* 'imgur\.com/undefined'
+    select 1 from public.listing_owner_authorizations where evidence_path ~* 'imgur\.com/undefined'
     union all
     select 1 from public.entity_seo where og_image_path ~* 'imgur\.com/undefined'
     union all
