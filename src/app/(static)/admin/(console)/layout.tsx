@@ -1,10 +1,12 @@
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import { SessionKeepalive } from "@/components/account/SessionKeepalive";
 import { AdminUserMenu } from "@/components/admin/AdminUserMenu";
 import { ViewSiteLink } from "@/components/layout/ViewSiteLink";
 import { Notice } from "@/components/ui/Notice";
 import { resolveAvatarUrl } from "@/components/admin/Avatar";
 import { navSectionsForRoleClient } from "@/lib/admin/navigation";
+import { loadNotifications } from "@/lib/notifications/loaders";
 import { requireAdmin } from "@/lib/auth/guards";
 import { isSupabaseConfigured } from "@/lib/config/env";
 import { isSupabaseAdminConfigured } from "@/lib/config/server-env";
@@ -34,6 +36,13 @@ export default async function ConsoleLayout({
 }) {
   const profile = await requireAdmin("/admin");
   const t = createTranslator("en").t;
+  // The queues this account can act on, resolved with the shell so the bell has
+  // its count in the first paint rather than after a second request.
+  const notifications = await loadNotifications({
+    userId: profile.id,
+    role: profile.role,
+    locale: "en",
+  });
   const sections = navSectionsForRoleClient(profile.role);
   // Every privileged admin write, audit insert and Storage upload uses the
   // service-role client. Its absence is a deployment problem, not a database
@@ -90,38 +99,53 @@ export default async function ConsoleLayout({
         user={user}
         siteLabel={t("adminNav.viewSite")}
         accountMenu={
-          <AdminUserMenu
-            name={user.name}
-            email={user.email}
-            avatarUrl={user.avatarUrl}
-            labels={{
-              openMenu: t("adminNav.accountMenu"),
-              profile: t("adminNav.profile"),
-              settings: t("adminNav.settings"),
-              password: t("adminNav.password"),
-              signOut: t("adminNav.signOut"),
-              menuLabel: t(`roleName.${profile.role}`),
-            }}
-          />
+          <div className="flex items-center gap-2">
+            <NotificationBell
+              locale="en"
+              items={notifications.items}
+              total={notifications.total}
+            />
+            <AdminUserMenu
+              name={user.name}
+              email={user.email}
+              avatarUrl={user.avatarUrl}
+              labels={{
+                openMenu: t("adminNav.accountMenu"),
+                profile: t("adminNav.profile"),
+                settings: t("adminNav.settings"),
+                password: t("adminNav.password"),
+                signOut: t("adminNav.signOut"),
+                menuLabel: t(`roleName.${profile.role}`),
+              }}
+            />
+          </div>
         }
       />
 
       <div className="min-w-0 flex-1">
         <header className="hidden items-center justify-between gap-4 border-b border-border bg-surface px-8 py-3 lg:flex">
           <ViewSiteLink href="/" label={t("adminNav.viewSite")} tone="light" />
-          <AdminUserMenu
-            name={user.name}
-            email={user.email}
-            avatarUrl={user.avatarUrl}
-            labels={{
-              openMenu: t("adminNav.accountMenu"),
-              profile: t("adminNav.profile"),
-              settings: t("adminNav.settings"),
-              password: t("adminNav.password"),
-              signOut: t("adminNav.signOut"),
-              menuLabel: t(`roleName.${profile.role}`),
-            }}
-          />
+          <div className="flex items-center gap-2">
+            <NotificationBell
+              locale="en"
+              items={notifications.items}
+              total={notifications.total}
+              tone="light"
+            />
+            <AdminUserMenu
+              name={user.name}
+              email={user.email}
+              avatarUrl={user.avatarUrl}
+              labels={{
+                openMenu: t("adminNav.accountMenu"),
+                profile: t("adminNav.profile"),
+                settings: t("adminNav.settings"),
+                password: t("adminNav.password"),
+                signOut: t("adminNav.signOut"),
+                menuLabel: t(`roleName.${profile.role}`),
+              }}
+            />
+          </div>
         </header>
 
         <main id="main" className="px-4 py-8 sm:px-8">

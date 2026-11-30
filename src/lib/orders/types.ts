@@ -124,26 +124,43 @@ export function staffTransitions(current: OrderStatus): readonly OrderStatus[] {
   return ORDER_TRANSITIONS[current].filter((status) => status !== "paid");
 }
 
+/** True when `value` is one of the methods the checkout offers today. */
+export function isOfferedPaymentMethod(
+  value: string,
+): value is OfferedPaymentMethod {
+  return (PAYMENT_METHODS as readonly string[]).includes(value);
+}
+
 /**
  * Whether an operator can record a received payment against this order.
  *
- * Every offered method is settled offline — the site takes no money itself — so
- * all of them are reconciled by hand, not just bank transfer. Only the retired
- * `card` value is refused, because no card payment can have arrived. The order
- * must also still be awaiting payment: once money is recorded the state moves on
- * and a second record would be a double-count.
+ * The only condition is the state: money can be recorded while the order awaits
+ * payment, and nowhere else (a second record would double-count).
  *
- * This is one predicate for three call sites (the order page's caution notice,
- * the controls' form, and the Server Action's guard). They previously each
- * decided for themselves, and only bank transfer agreed with the action, so the
- * form for a cash or mobile-money order was never rendered at all.
+ * It deliberately does NOT depend on the method the customer chose. That value is
+ * an *intent*, and what actually arrives can differ — a customer who picked cash
+ * on delivery may have wired the money, and an order placed before the payment
+ * provider was removed can carry `card` or no method at all. Gating on the method
+ * is what left such an order with a single "Cancelled" option and no way to
+ * acknowledge money that was received.
+ *
+ * One predicate for three call sites: the order page's caution notice, the
+ * controls' form and the Server Action's guard.
  */
-export function canRecordManualPayment(
+export function canRecordPayment(status: OrderStatus): boolean {
+  return status === "pending_payment";
+}
+
+/**
+ * The method to preselect in the record-payment control.
+ *
+ * The recorded intent when it is still offered, otherwise null so the operator
+ * has to say what arrived rather than silently recording a default.
+ */
+export function defaultPaymentMethod(
   method: PaymentMethod | null,
-  status: OrderStatus,
-): boolean {
-  if (status !== "pending_payment") return false;
-  return method !== null && method !== "card";
+): OfferedPaymentMethod | null {
+  return method && isOfferedPaymentMethod(method) ? method : null;
 }
 
 /** True when money has been received, whatever else happened. */

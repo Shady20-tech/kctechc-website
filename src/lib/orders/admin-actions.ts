@@ -8,8 +8,10 @@ import { recordAudit } from "@/lib/security/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   ORDER_STATUSES,
-  canRecordManualPayment,
+  canRecordPayment,
   canTransition,
+  defaultPaymentMethod,
+  isOfferedPaymentMethod,
   type OrderStatus,
 } from "./types";
 
@@ -20,12 +22,12 @@ import {
  * Server Action returning a redirect would be the wrong response shape. It runs
  * before any read or write.
  *
- * **Recording a manual payment is the delicate one.** A bank transfer arrives in
- * the business's account, not through the provider, so nothing can reconcile it
- * automatically and an operator has to confirm it. That confirmation is the only
- * way an order becomes paid without a verified provider result, so it is
- * restricted to admin roles, only accepted for a bank-transfer order, and audited
- * with the acting user's id.
+ * **Recording a manual payment is the delicate one.** The money arrives in the
+ * business's account or hand, not through the provider, so nothing can reconcile
+ * it automatically and an operator has to confirm it. That confirmation is the
+ * only way an order becomes paid, so it is restricted to admin roles, only
+ * accepted while the order awaits payment, and audited with the acting user's
+ * id.
  *
  * The state machine itself lives in the database (the `orders_enforce_transition`
  * trigger, backed by `order_transition_allowed`). These actions set the status and
@@ -38,6 +40,7 @@ export type OrderActionState =
   | { status: "updated" }
   | { status: "paid_recorded" }
   | { status: "invalid_transition" }
+  | { status: "method_required" }
   | { status: "forbidden" }
   | { status: "unconfigured" }
   | { status: "error" };
@@ -153,12 +156,17 @@ export async function changeOrderStatus(
 }
 
 /**
- * Record a bank transfer that has been verified, and mark the order paid.
+ * Record a payment that has been received, and mark the order paid.
  *
- * Narrow by design: admin roles only, bank transfer only, from
- * `pending_payment` only, and it writes a `payments` row with
- * `provider = 'manual'` so a report can separate money a provider confirmed from
- * money a human asserted. The amount is read from the order, never the form.
+ * The site charges nothing itself, so every method is settled offline and
+ * confirmed by a person. The order must still be awaiting payment (a second
+ * record would double-count), and the operator states which method actually
+ * arrived: the stored method is the customer's *intent*, and the money may have
+ * come a different way. When the stored intent is still offered it is
+ * preselected; when it is absent or retired (`card`) the operator must choose,
+ * which is why `method_required` exists.
+ *
+ * The amount is read from the order, never the form.
  */
 export async function recordManualPayment(
   _previous: OrderActionState,
@@ -169,6 +177,7 @@ export async function recordManualPayment(
 
   const orderId = String(formData.get("orderId") ?? "");
   const note = String(formData.get("note") ?? "").trim().slice(0, 500);
+  const postedMethod = String(formData.get("method") ?? "");
 
   if (!orderId) return { status: "error" };
 
@@ -183,13 +192,14 @@ export async function recordManualPayment(
 
   if (!order) return { status: "error" };
 
-  // One predicate, shared with the form that renders the control, so the button
-  // cannot appear for an order this action would then refuse. Reading the method
-  // into a local keeps the non-null narrowing for the insert below.
-  const method = order.payment_method;
-  if (!canRecordManualPayment(method, order.status as OrderStatus) || method === null) {
+  if (!canRecordPayment(order.status as OrderStatus)) {
     return { status: "invalid_transition" };
   }
+
+  const method = isOfferedPaymentMethod(postedMethod)
+    ? postedMethod
+    : defaultPaymentMethod(order.payment_method);
+  if (!method) return { status: "method_required" };
 
   // The unique `provider_tx_ref` makes a double click a no-op rather than a
   // second payment row: the second insert conflicts and is reported as such.

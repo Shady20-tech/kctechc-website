@@ -12,7 +12,9 @@ import {
   type OrderActionState,
 } from "@/lib/orders/admin-actions";
 import {
-  canRecordManualPayment,
+  PAYMENT_METHODS,
+  canRecordPayment,
+  defaultPaymentMethod,
   type OrderStatus,
   type PaymentMethod,
 } from "@/lib/orders/types";
@@ -26,12 +28,15 @@ import {
  *   * **Status** moves the order along its lifecycle. `paid` is deliberately
  *     absent — it is not a status an operator picks, it is the result of money
  *     arriving.
- *   * **Record a received payment** is the one manual route to `paid`. It is
- *     offered for every offered method, because none of them is charged online —
- *     a bank transfer, a mobile-money transfer and cash on delivery are all
- *     confirmed by a person after the fact. It says plainly that it asserts money
- *     was received, because that is what it is: a human attesting to a fact the
- *     system could not observe.
+ *   * **Record a received payment** is the one route to `paid`. It is offered for
+ *     every order awaiting payment, whatever method the customer picked, because
+ *     the stored method is an intent: the money may have arrived another way, and
+ *     an order placed before the provider was removed may carry `card` or nothing
+ *     at all. The operator states the method that actually arrived, preselected
+ *     from the intent when it is still offered.
+ *
+ * It says plainly that it asserts money was received, because that is what it is:
+ * a human attesting to a fact the system could not observe.
  */
 export function AdminOrderControls({
   locale,
@@ -58,7 +63,8 @@ export function AdminOrderControls({
     FormData
   >(recordManualPayment, { status: "idle" });
 
-  const canRecordManual = canRecordManualPayment(paymentMethod, currentStatus);
+  const canRecordManual = canRecordPayment(currentStatus);
+  const selectedMethod = defaultPaymentMethod(paymentMethod);
   const methodLabel = paymentMethod ? t(`paymentMethod.${paymentMethod}`) : null;
 
   return (
@@ -118,9 +124,15 @@ export function AdminOrderControls({
             </Button>
           </>
         )}
+
+        {currentStatus === "pending_payment" ? (
+          <p className="text-sm text-muted">
+            {t("adminOrder.statusHintPendingPayment")}
+          </p>
+        ) : null}
       </form>
 
-      {/* Manual bank-transfer confirmation ------------------------------- */}
+      {/* Record a received payment ---------------------------------------- */}
       {canRecordManual ? (
         <form
           action={paymentAction}
@@ -145,12 +157,45 @@ export function AdminOrderControls({
           {paymentState.status === "invalid_transition" ? (
             <Alert tone="error">{t("adminOrder.manualNotApplicable")}</Alert>
           ) : null}
+          {paymentState.status === "method_required" ? (
+            <Alert tone="error">{t("adminOrder.manualMethodRequired")}</Alert>
+          ) : null}
           {paymentState.status === "forbidden" ? (
             <Alert tone="error">{t("adminOrder.forbidden")}</Alert>
           ) : null}
           {paymentState.status === "error" ? (
             <Alert tone="error">{t("adminOrder.actionError")}</Alert>
           ) : null}
+
+          <div>
+            <label
+              htmlFor="manual-method"
+              className="block text-sm font-medium text-ink-900"
+            >
+              {t("adminOrder.manualMethodField")}
+            </label>
+            <select
+              id="manual-method"
+              name="method"
+              required
+              defaultValue={selectedMethod ?? ""}
+              className="mt-1 block w-full rounded-field border border-border-strong bg-surface px-3 py-2 text-sm"
+            >
+              {selectedMethod === null ? (
+                <option value="" disabled>
+                  {t("adminOrder.manualMethodPlaceholder")}
+                </option>
+              ) : null}
+              {PAYMENT_METHODS.map((method) => (
+                <option key={method} value={method}>
+                  {t(`paymentMethod.${method}`)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-muted">
+              {t("adminOrder.manualMethodHint")}
+            </p>
+          </div>
 
           <TextField
             id="manual-note"

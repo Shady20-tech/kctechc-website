@@ -7,6 +7,7 @@ import { SessionKeepalive } from "@/components/account/SessionKeepalive";
 import { getAuthState } from "@/lib/auth/session";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
+import { loadNotifications } from "@/lib/notifications/loaders";
 import { isDashboardKind } from "@/lib/real-estate/dashboard";
 import { dashboardNavSections } from "@/lib/real-estate/dashboard-nav";
 
@@ -93,6 +94,12 @@ export default async function DashboardLayout({
     }
   }
 
+  const notifications = await loadNotifications({
+    userId: state.profile?.id ?? state.userId,
+    role: state.profile?.role ?? "customer",
+    locale: resolved,
+  });
+
   const user = {
     name: state.profile?.fullName ?? "",
     email: state.email ?? "",
@@ -111,6 +118,7 @@ export default async function DashboardLayout({
         kind={dashboard}
         siteHref={`/${resolved}`}
         siteLabel={t("account.dashboards.nav.viewSite")}
+        notifications={notifications}
       >
         {children}
       </DashboardShell>

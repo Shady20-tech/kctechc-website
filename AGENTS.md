@@ -4340,3 +4340,58 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `service_id` — a package has no `services` row, and `submitInquiry` resolves each kind separately.
 - **`isServiceOption` guards the pre-selection**, so a stale `?service=` value cannot be put in the
   form under a department that does not offer it.
+
+### Dashboard notifications are derived, never stored
+
+- **The bell reads queues; there is no `notifications` table and no read state.** Every item is a
+  count of real work waiting for the signed-in account — orders awaiting confirmation, enquiries
+  without a reply, listing submissions, KYC applications, reviews to moderate — and it disappears
+  when the work is done. A stored row would have to be kept in step with five different tables and
+  would show a notification for something already handled.
+- **Items are `{ kind, count, href, detail?, tone }`, never a rendered sentence.** The console is
+  English-only and the dashboards are localized, and both render the same payload through
+  `notifications.kinds.<kind>.title` / `.body`. A kind with no message key renders its raw key as
+  visible text, so `NOTIFICATION_KINDS` is the contract with `en.json` and `fr.json` and
+  `items.test.ts` pins the list.
+- **The badge counts records, not items.** "3 orders awaiting confirmation" is one item and a badge
+  of 3, because 3 is the number of things to do. `summariseNotifications` also drops zero counts (an
+  empty "0 orders" row is noise) and sorts warnings first.
+- **The items are resolved in the layout, not fetched by the bell.** `loadNotifications` runs in the
+  admin console layout, the `(dashboard)` layout and the account hub — all of which already know the
+  account — so the count is in the first paint and opening a dashboard costs no extra round trip.
+  Only the panel's open state is client-side.
+- **The queues are scoped to what the role actually works.** A store queue is shown to the roles
+  that can access Digital Marketing or Electrical Services, KYC to `isKycReviewerRole`, submissions
+  to `isRealEstateAdminRole`, and enquiries to the caller's own department (`inquiries.department_id`)
+  unless the role works across departments. `real_estate_agent` is deliberately **not** a staff
+  audience even though it reaches the console — it works only its own listings, so it gets the
+  customer view of its own account rather than the company's order queue.
+- **Every failure degrades to "no notifications".** A missing server key, a PostgREST error or a
+  table a deployment has not migrated yields an empty summary: a bell must never be the reason a
+  dashboard fails to render.
+- **The panel id comes from `useId`.** The bell is rendered twice per shell (mobile bar and desktop
+  bar) and only one is visible at a time, so a constant id would duplicate in the document and make
+  `aria-controls` ambiguous.
+- The trigger is a 44px target (`h-11 w-11`), matching the cart controls rather than the 40px icon
+  size the rest of the chrome uses, because it is the first thing a thumb reaches on a phone.
+
+### "Only Cancelled is offered" was the payment predicate, not the state machine
+
+- **An order awaiting payment whose stored method was absent or `card` had no way to be advanced.**
+  `canRecordManualPayment(method, status)` returned false for a null or retired method, so the
+  record-payment form never rendered; the status select legitimately withholds `paid` (money is
+  recorded, not picked) and `pending_payment` has exactly one other transition, `cancelled`. The
+  console therefore showed a single action on an order the team had actually been paid for.
+- **The method is an intent, so the guard is now the state alone.** `canRecordPayment(status)` is
+  `status === "pending_payment"`. What arrives can differ from what the customer picked, and rows
+  written before the payment provider was removed can carry `card` or nothing at all.
+- **The operator now states the method that arrived.** `defaultPaymentMethod(method)` preselects the
+  stored intent when it is still offered and returns null otherwise, in which case the select starts
+  on a disabled placeholder and the action returns `method_required` rather than recording a default
+  nobody chose. `isOfferedPaymentMethod` is the one validator for the posted value.
+- **`AdminOrderControls.test.tsx` pins the regression**: a null method and a `card` method both render
+  the payment form with an empty selection, a cash order preselects cash, and a `paid` order hides
+  the form. The test stubs the Server Actions because a `"use server"` module pulls in the
+  service-role client.
+- 1954 Vitest tests pass (188 files), `tsc --noEmit` is clean, ESLint is clean, and the production
+  build succeeds (142/142 static pages).

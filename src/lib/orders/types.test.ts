@@ -5,8 +5,10 @@ import {
   ORDER_TRANSITIONS,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
-  canRecordManualPayment,
+  canRecordPayment,
   canTransition,
+  defaultPaymentMethod,
+  isOfferedPaymentMethod,
   isPaidStatus,
   isTerminalStatus,
   staffTransitions,
@@ -179,38 +181,40 @@ describe("staffTransitions", () => {
   });
 });
 
-describe("canRecordManualPayment", () => {
-  it("offers the manual route for every method the checkout offers", () => {
-    // None of these is charged online, so each is reconciled by a person.
-    // Gating this to bank transfer alone hid the control from three of four.
-    for (const method of PAYMENT_METHODS) {
-      expect(
-        canRecordManualPayment(method, "pending_payment"),
-        `${method} should be recordable`,
-      ).toBe(true);
-    }
+describe("canRecordPayment", () => {
+  it("is offered for every order awaiting payment, whatever method was chosen", () => {
+    // The stored method is an intent: the money may have arrived another way, and
+    // an order placed before the provider was removed can carry `card` or nothing.
+    // Gating on the method left such an order with a single "Cancelled" option.
+    expect(canRecordPayment("pending_payment")).toBe(true);
   });
 
-  it("refuses the retired card method", () => {
-    expect(canRecordManualPayment("card", "pending_payment")).toBe(false);
-  });
-
-  it("refuses an order that is no longer awaiting payment", () => {
+  it("is refused once money is recorded or the order is closed", () => {
     for (const status of ORDER_STATUSES.filter((s) => s !== "pending_payment")) {
-      expect(canRecordManualPayment("bank_transfer", status), status).toBe(false);
+      expect(canRecordPayment(status), status).toBe(false);
+    }
+  });
+});
+
+describe("defaultPaymentMethod", () => {
+  it("preselects an intent the checkout still offers", () => {
+    for (const method of PAYMENT_METHODS) {
+      expect(defaultPaymentMethod(method), method).toBe(method);
     }
   });
 
-  it("refuses an order with no recorded method", () => {
-    expect(canRecordManualPayment(null, "pending_payment")).toBe(false);
+  it("preselects nothing for a retired or absent method", () => {
+    // The operator then has to state what arrived rather than recording a default.
+    expect(defaultPaymentMethod("card")).toBeNull();
+    expect(defaultPaymentMethod(null)).toBeNull();
   });
 
-  it("agrees with the payment action's own allow-list", () => {
-    // The action used to inline a four-method list while the form checked
-    // `bank_transfer` alone, so the button and the guard disagreed. Both now
-    // call this function; the allowed set must be exactly the offered methods.
-    const allowed = (["bank_transfer", "cash_on_confirmation", "mobile_money_mtn", "mobile_money_orange"] as const)
-      .filter((m) => canRecordManualPayment(m, "pending_payment"));
-    expect(new Set(allowed)).toEqual(new Set(PAYMENT_METHODS));
+  it("accepts exactly the offered methods as a posted value", () => {
+    for (const method of PAYMENT_METHODS) {
+      expect(isOfferedPaymentMethod(method), method).toBe(true);
+    }
+    for (const value of ["card", "", "bank-transfer", "CASH_ON_CONFIRMATION"]) {
+      expect(isOfferedPaymentMethod(value), value).toBe(false);
+    }
   });
 });

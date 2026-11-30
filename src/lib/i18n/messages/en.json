@@ -2216,7 +2216,12 @@
     "manualRecorded": "The payment was recorded and the order is now paid.",
     "manualNotApplicable": "This order cannot be confirmed by hand — it has already been paid or it was not set up as a bank transfer.",
     "requestedPayment": "Requested payment method",
-    "manualMethodLabel": "Method the customer chose:"
+    "manualMethodLabel": "Method the customer chose:",
+    "statusHintPendingPayment": "This order is awaiting payment. Use the form below to record the payment you received — the only other move is to cancel it.",
+    "manualMethodField": "Method received",
+    "manualMethodPlaceholder": "Select the method received",
+    "manualMethodHint": "The customer chose a method at checkout; record what actually arrived.",
+    "manualMethodRequired": "Choose the method the payment arrived by."
   },
   "adminNav": {
     "consoleName": "KCTech Console",
@@ -3677,6 +3682,46 @@
       "approved": "Published",
       "rejected": "Not published",
       "changes_requested": "Changes requested"
+    }
+  },
+  "notifications": {
+    "label": "Notifications",
+    "labelWithCount": "Notifications, {count} waiting",
+    "title": "Notifications",
+    "empty": "You are all caught up.",
+    "kinds": {
+      "orders_pending": {
+        "title": "Orders awaiting confirmation",
+        "body": "{count} placed and not yet confirmed"
+      },
+      "inquiries_new": {
+        "title": "New enquiries",
+        "body": "{count} waiting for a reply"
+      },
+      "submissions_pending": {
+        "title": "Listings awaiting review",
+        "body": "{count} submitted by landlords or agents"
+      },
+      "kyc_pending": {
+        "title": "KYC applications",
+        "body": "{count} awaiting an identity decision"
+      },
+      "reviews_pending": {
+        "title": "Reviews to moderate",
+        "body": "{count} waiting for a decision"
+      },
+      "order_awaiting_payment": {
+        "title": "Order awaiting payment",
+        "body": "We have not confirmed payment for this order yet."
+      },
+      "order_update": {
+        "title": "Order update",
+        "body": "Your order has moved on. Open your account for the details."
+      },
+      "kyc_update": {
+        "title": "Identity check needs attention",
+        "body": "Open your application to read the reviewer's reason."
+      }
     }
   }
 }

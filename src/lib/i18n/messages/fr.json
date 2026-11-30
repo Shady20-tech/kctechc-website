@@ -2216,7 +2216,12 @@
     "manualRecorded": "Le paiement a été enregistré et la commande est désormais payée.",
     "manualNotApplicable": "Cette commande ne peut pas être confirmée manuellement — elle est déjà payée ou n'a pas été configurée comme virement bancaire.",
     "requestedPayment": "Moyen de paiement demandé",
-    "manualMethodLabel": "Moyen choisi par le client :"
+    "manualMethodLabel": "Moyen choisi par le client :",
+    "statusHintPendingPayment": "Cette commande attend le paiement. Utilisez le formulaire ci-dessous pour enregistrer le paiement reçu — la seule autre action est de l’annuler.",
+    "manualMethodField": "Moyen de paiement reçu",
+    "manualMethodPlaceholder": "Choisissez le moyen reçu",
+    "manualMethodHint": "Le client a choisi un moyen lors de la commande ; enregistrez celui qui a réellement été utilisé.",
+    "manualMethodRequired": "Choisissez le moyen par lequel le paiement est arrivé."
   },
   "adminNav": {
     "consoleName": "Console KCTech",
@@ -3677,6 +3682,46 @@
       "approved": "Publié",
       "rejected": "Non publié",
       "changes_requested": "Modifications demandées"
+    }
+  },
+  "notifications": {
+    "label": "Notifications",
+    "labelWithCount": "Notifications, {count} en attente",
+    "title": "Notifications",
+    "empty": "Vous êtes à jour.",
+    "kinds": {
+      "orders_pending": {
+        "title": "Commandes à confirmer",
+        "body": "{count} passée(s) et pas encore confirmée(s)"
+      },
+      "inquiries_new": {
+        "title": "Nouvelles demandes",
+        "body": "{count} en attente de réponse"
+      },
+      "submissions_pending": {
+        "title": "Annonces à valider",
+        "body": "{count} soumise(s) par des propriétaires ou agents"
+      },
+      "kyc_pending": {
+        "title": "Dossiers KYC",
+        "body": "{count} en attente de décision d’identité"
+      },
+      "reviews_pending": {
+        "title": "Avis à modérer",
+        "body": "{count} en attente de décision"
+      },
+      "order_awaiting_payment": {
+        "title": "Commande en attente de paiement",
+        "body": "Nous n’avons pas encore confirmé le paiement de cette commande."
+      },
+      "order_update": {
+        "title": "Mise à jour de commande",
+        "body": "Votre commande a progressé. Ouvrez votre compte pour le détail."
+      },
+      "kyc_update": {
+        "title": "Vérification d’identité à revoir",
+        "body": "Ouvrez votre dossier pour lire le motif du réviseur."
+      }
     }
   }
 }

@@ -17,9 +17,12 @@ import {
 } from "lucide-react";
 
 import { Avatar } from "@/components/admin/Avatar";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import { ViewSiteLink } from "@/components/layout/ViewSiteLink";
 import { Button } from "@/components/ui/Button";
 import { customerSignOutAction } from "@/lib/auth/customer-sign-out";
+import type { Locale } from "@/lib/i18n/locales";
+import type { NotificationSummary } from "@/lib/notifications/types";
 import type { DashboardKind } from "@/lib/real-estate/dashboard";
 import {
   isDashboardNavActive,
@@ -72,18 +75,21 @@ export function DashboardShell({
   kind,
   siteHref = "/",
   siteLabel,
+  notifications,
   children,
 }: {
   sections: readonly DashboardNavSection[];
   /** Fully resolved labels, keyed by the nav entry's `labelKey` / `headingKey`. */
   labels: Record<string, string>;
   user: { name: string; email: string; role: string; avatarUrl: string | null };
-  locale: string;
+  locale: Locale;
   kind: DashboardKind;
   /** Where "View main site" goes; the gateway by default. */
   siteHref?: string;
   /** The "View main site" label, already localized. */
   siteLabel: string;
+  /** The account's queues, resolved by the layout so the bell paints with them. */
+  notifications?: NotificationSummary;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -175,6 +181,13 @@ export function DashboardShell({
           {labels.consoleName}
         </p>
         <div className="flex items-center gap-2">
+          {notifications ? (
+            <NotificationBell
+              locale={locale}
+              items={notifications.items}
+              total={notifications.total}
+            />
+          ) : null}
           <ViewSiteLink
             href={siteHref}
             label={siteLabel}
@@ -237,6 +250,14 @@ export function DashboardShell({
       <div className="min-w-0 flex-1">
         <header className="hidden items-center justify-between gap-4 border-b border-border bg-surface px-8 py-3 lg:flex">
           <ViewSiteLink href={siteHref} label={siteLabel} tone="light" />
+          {notifications ? (
+            <NotificationBell
+              locale={locale}
+              items={notifications.items}
+              total={notifications.total}
+              tone="light"
+            />
+          ) : null}
         </header>
 
         <main id="main" className="px-4 py-8 sm:px-8">

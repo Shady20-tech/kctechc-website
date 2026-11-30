@@ -7,6 +7,7 @@ import { resolveAvatarUrl } from "@/components/admin/Avatar";
 import { DeleteAccountForm } from "@/components/account/DeleteAccountForm";
 import { CustomerSignOutForm } from "@/components/auth/CustomerSignOutForm";
 import { MembershipCard } from "@/components/account/MembershipCard";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import { ProfileResidencyForm } from "@/components/account/ProfileResidencyForm";
 import { SectionBand } from "@/components/layout/PageShell";
 import { Badge } from "@/components/ui/Badge";
@@ -17,6 +18,7 @@ import { PageIntro } from "@/components/ui/PageIntro";
 import { STORE_PATH, storePathFor } from "@/lib/config/navigation";
 import { getAuthState } from "@/lib/auth/session";
 import { loadFavoriteTotal } from "@/lib/favorites/loaders";
+import { loadNotifications } from "@/lib/notifications/loaders";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
 import {
@@ -96,6 +98,11 @@ export default async function AccountPage({
   const savedSearches = await loadSavedSearches();
   const favoriteTotal = await loadFavoriteTotal();
   const memberships = await loadMyMembershipSummary();
+  const notifications = await loadNotifications({
+    userId: state.userId,
+    role: state.profile?.role ?? "customer",
+    locale: resolved,
+  });
   const regions = await loadCameroonRegions(resolved);
 
   const breadcrumbs: BreadcrumbItem[] = [
@@ -284,6 +291,15 @@ export default async function AccountPage({
         <p className="text-sm text-muted">
           {t("auth.signedInAs", { email: state.email ?? "" })}
         </p>
+        <div className="flex items-center gap-2">
+          <NotificationBell
+            locale={resolved}
+            items={notifications.items}
+            total={notifications.total}
+            tone="light"
+          />
+          <span className="text-sm text-muted">{t("notifications.title")}</span>
+        </div>
         <CustomerSignOutForm locale={resolved} label={t("actions.signOut")} />
       </div>
 

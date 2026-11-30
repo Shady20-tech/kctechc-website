@@ -9,7 +9,7 @@ import { isAdminRole } from "@/lib/auth/roles";
 import { createTranslator } from "@/lib/i18n/translator";
 import { getOrderById } from "@/lib/orders/queries";
 import {
-  canRecordManualPayment,
+  canRecordPayment,
   staffTransitions,
   type OrderStatus,
 } from "@/lib/orders/types";
@@ -279,7 +279,7 @@ export default async function AdminOrderDetailPage({
             />
           </div>
 
-          {canRecordManualPayment(order.paymentMethod, order.status) ? (
+          {canRecordPayment(order.status) ? (
             <Alert tone="warning">{t("adminOrder.manualCaution")}</Alert>
           ) : null}
         </aside>
