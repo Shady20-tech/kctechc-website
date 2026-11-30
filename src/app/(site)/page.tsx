@@ -11,7 +11,7 @@ import { ScrollReveal } from "@/components/ui/ScrollReveal";
 import { SiteIndex } from "@/components/ui/SiteIndex";
 import { LastDepartmentShortcut } from "@/components/layout/LastDepartment";
 import { RotatingStatement } from "@/components/ui/RotatingStatement";
-import { DEPARTMENTS, SITE } from "@/lib/config/site";
+import { DEPARTMENTS, HOME_HERO_IMAGE, SITE } from "@/lib/config/site";
 import { getSiteContent } from "@/lib/config/site-content";
 import { getSiteUrl } from "@/lib/config/env";
 import {
@@ -154,7 +154,7 @@ export default async function CorporateGatewayPage() {
         {/* Hero. Dark ink with a technical grid and brand glow, so the corporate
             entry point reads as engineered rather than as a plain header block. */}
         <section className="on-ink relative overflow-hidden bg-ink-950">
-          <HeroMedia src="/hero/corporate-v3.jpg" />
+          <HeroMedia src={HOME_HERO_IMAGE} />
           <div aria-hidden="true" className="absolute inset-0 bg-grid" />
           <div aria-hidden="true" className="absolute inset-0 bg-glow" />
           <div aria-hidden="true" className="absolute inset-0 bg-glow-warm" />

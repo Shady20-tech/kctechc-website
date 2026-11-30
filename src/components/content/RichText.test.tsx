@@ -79,14 +79,14 @@ describe("RichText", () => {
   it("renders a standalone image line with its alt text as a caption", () => {
     const { container } = render(
       <RichText
-        body={"Intro.\n\n![A rooftop array](/hero/corporate-v3.jpg)\n\nAfter."}
+        body={"Intro.\n\n![A rooftop array](/hero/corporate-v4.jpg)\n\nAfter."}
       />,
     );
 
     const img = container.querySelector("img");
     expect(img).not.toBeNull();
     expect(img).toHaveAttribute("alt", "A rooftop array");
-    expect(img).toHaveAttribute("src", "/hero/corporate-v3.jpg");
+    expect(img).toHaveAttribute("src", "/hero/corporate-v4.jpg");
     // The alt text is also shown as a caption, so the description is visible.
     expect(screen.getByText("A rooftop array")).toBeInTheDocument();
   });

@@ -158,6 +158,26 @@ export function getDepartment(
 }
 
 /**
+ * Backdrop for the two corporate entry points: the language-neutral gateway `/`
+ * and the localized home `/[locale]`.
+ *
+ * The artwork is business-supplied brand artwork (see the AGENTS.md note on
+ * provenance): it shows the company's own tower over solar-roofed buildings and
+ * property, with analytics overlays, so it reads as the whole company rather
+ * than as one department. Both entry points share it because they are the same
+ * proposition at two levels of language commitment.
+ *
+ * It replaces `corporate-v3.jpg` (a photograph of fibre-optic cable in a
+ * trench), which said nothing about the three departments and carried an
+ * outstanding CC BY attribution debt.
+ *
+ * The source file is 1408x768; it is shipped at 2048x1117 so a wide desktop does
+ * not have the browser upscale the LCP image with a cheaper filter. The upscale
+ * is a floor-clearing measure, not extra detail.
+ */
+export const HOME_HERO_IMAGE = "/hero/corporate-v4.jpg";
+
+/**
  * Backdrops for the four corporate pages (About, Services, Gallery, Contact).
  *
  * Each is a different image on purpose: the four pages previously shared

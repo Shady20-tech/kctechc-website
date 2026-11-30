@@ -63,7 +63,7 @@ describe("PageHero", () => {
       <PageHero
         eyebrow="Contact"
         heading="Talk to us"
-        image="/hero/corporate-v3.jpg"
+        image="/hero/corporate-v4.jpg"
       />,
     );
     // The grid and both glows are aria-hidden; the backdrop photo is rendered by

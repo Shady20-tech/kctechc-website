@@ -13,10 +13,11 @@ import { SITE } from "@/lib/config/site";
  * user cannot refer to the control by what they can see.
  *
  * The name is deliberately derived from the content rather than an `aria-label`.
- * The title renders `shortName` below `sm` and `legalName` at `sm` and up, and an
- * explicit label can only match one of them — the DOM carries both, so the audit
- * sees the mismatch regardless of the painted layout. Deriving the name from the
- * content is what makes every visible variant a substring of it.
+ * The wordmark is hidden below `sm` (the bar has no room for it beside the
+ * language switcher, cart and menu trigger), so the name at phone widths comes
+ * from an `sr-only` span carrying the legal name. An explicit label could not
+ * cover both states, and deriving the name from the content is what keeps every
+ * visible variant a substring of it.
  */
 
 /**
@@ -50,13 +51,34 @@ describe("Logo", () => {
     }
   });
 
-  it("states both title variants and the locale", () => {
+  it("states the legal name, the short name and the locale", () => {
     render(<Logo locale="en" />);
     const link = screen.getByRole("link");
 
     expect(link).toHaveTextContent(SITE.legalName);
     expect(link).toHaveTextContent(SITE.shortName);
     expect(link).toHaveTextContent("EN");
+  });
+
+  it("keeps the accessible name at phone widths, where the wordmark is hidden", () => {
+    // Below `sm` the lockup is the monogram alone — the wordmark used to paint
+    // over the language link at 320-430px. The name must survive the visual
+    // removal, so the sr-only span carries it and is itself hidden from
+    // assistive technology from `sm` up, where the visible name takes over.
+    const { container } = render(<Logo locale="en" />);
+    const srOnly = Array.from(container.querySelectorAll("span")).find((node) =>
+      node.className.includes("sr-only"),
+    );
+    expect(srOnly, "the phone-width accessible name is missing").toBeTruthy();
+    expect(srOnly).toHaveTextContent(SITE.legalName);
+    expect(srOnly?.className).toContain("sm:hidden");
+
+    const wordmark = Array.from(container.querySelectorAll("span")).find(
+      (node) => node.className.includes("sm:flex"),
+    );
+    expect(wordmark?.className, "the wordmark must not render below sm").toContain(
+      "hidden",
+    );
   });
 
   it("omits the subtitle when showMotto is false", () => {

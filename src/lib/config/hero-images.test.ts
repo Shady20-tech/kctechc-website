@@ -2,7 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { CORPORATE_PAGE_HEROES, DEPARTMENTS } from "@/lib/config/site";
+import {
+  CORPORATE_PAGE_HEROES,
+  DEPARTMENTS,
+  HOME_HERO_IMAGE,
+} from "@/lib/config/site";
 
 /**
  * Department hero images are referenced by path from `DEPARTMENTS`, and a
@@ -89,11 +93,11 @@ describe("department hero images", () => {
   // full-bleed LCP element of their page and are held to 1600; the smaller
   // corporate page heroes sit behind a narrower band and only need 1000.
   it("ships hero-sized, landscape images", () => {
-    // The corporate backdrop is referenced by path from two pages rather than
-    // from DEPARTMENTS, so it is checked explicitly instead of being missed.
+    // The corporate home backdrop is referenced by path from two pages rather
+    // than from DEPARTMENTS, so it is checked explicitly instead of being missed.
     const paths = [
       ...DEPARTMENTS.map((department) => department.heroImage),
-      "/hero/corporate-v3.jpg",
+      HOME_HERO_IMAGE,
       ...CORPORATE_PAGE_HEROES.map((page) => page.image),
     ];
     for (const path of paths) {
@@ -111,17 +115,38 @@ describe("department hero images", () => {
     }
   });
 
-  it("ships full-bleed department heroes at a usable resolution", () => {
+  it("ships full-bleed heroes at a usable resolution", () => {
     // These fill the viewport behind the page's copy, so a source below 1600 is
     // visibly soft on a laptop. `real-estate-v2.jpg` shipped at 626px for this
     // exact reason: the check above passed, and every visitor saw it stretched.
-    for (const department of DEPARTMENTS) {
-      const file = join(PUBLIC_DIR, department.heroImage);
+    // The home backdrop is the LCP element of the two busiest pages, so it is
+    // held to the same floor.
+    const paths = [
+      ...DEPARTMENTS.map((department) => department.heroImage),
+      HOME_HERO_IMAGE,
+    ];
+    for (const path of paths) {
+      const file = join(PUBLIC_DIR, path);
       const { width, height } = jpegDimensions(readFileSync(file));
       expect(
         width,
-        `${department.slug}: ${width}x${height} is too small for a full-bleed hero`,
+        `${path}: ${width}x${height} is too small for a full-bleed hero`,
       ).toBeGreaterThanOrEqual(1600);
+    }
+  });
+
+  it("renders the home backdrop on both corporate entry points", () => {
+    // The gateway and the localized home are separate page modules. A literal
+    // path in each is how they drift apart (they shared a photo for months);
+    // both must read the one constant.
+    for (const page of [
+      "src/app/(site)/page.tsx",
+      "src/app/(site)/[locale]/page.tsx",
+    ]) {
+      const source = readFileSync(join(process.cwd(), page), "utf8");
+      expect(source, `${page} does not use HOME_HERO_IMAGE`).toContain(
+        "<HeroMedia src={HOME_HERO_IMAGE} />",
+      );
     }
   });
 });

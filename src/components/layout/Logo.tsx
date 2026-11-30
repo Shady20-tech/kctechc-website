@@ -23,6 +23,13 @@ import { SITE } from "@/lib/config/site";
  * link for the same reason; `aria-hidden` would not help, since the text stays
  * visible. Both variants are `truncate`, so a long legal name is clipped visually
  * without changing what the name is.
+ *
+ * Below `sm` the wordmark is not rendered at all and the lockup is the monogram
+ * alone. The bar carries the language switcher, the cart and the menu trigger on
+ * the right; measured at 320-430px the monogram plus "KC Technology" plus those
+ * three controls need ~400px of a 280-390px content box, so the wordmark used to
+ * paint *over* the language link. The name is still the link's accessible name
+ * through the `sr-only` span, and it appears in full from `sm` up.
  */
 export function Logo({
   locale,
@@ -76,22 +83,26 @@ export function Logo({
       </span>
       {/* `min-w-0` + `truncate` keep the lockup on one line at every width. The
           legal name wraps to three lines at 320px, which overflows the 64px bar
-          and pushes the header taller than its own rule. */}
-      <span className="flex min-w-0 flex-col">
+          and pushes the header taller than its own rule. The wordmark is hidden
+          below `sm` because the bar has no room for it beside the three controls
+          on the right — see the note above; the `sr-only` span keeps the link's
+          accessible name, and it is hidden from assistive technology at `sm` and
+          up, where the visible name takes over. */}
+      <span className="hidden min-w-0 flex-col sm:flex">
         <span
           className={`truncate font-display text-[0.95rem] font-bold leading-tight tracking-tight ${titleClass}`}
         >
-          <span className="sm:hidden">{SITE.shortName}</span>
-          <span className="hidden sm:inline">{SITE.legalName}</span>
+          {SITE.legalName}
         </span>
         {subtitle ? (
           <span
-            className={`mono-label hidden truncate leading-tight sm:block ${mottoClass}`}
+            className={`mono-label truncate leading-tight ${mottoClass}`}
           >
             {subtitle}
           </span>
         ) : null}
       </span>
+      <span className="sr-only sm:hidden">{SITE.legalName}</span>
     </Link>
   );
 }

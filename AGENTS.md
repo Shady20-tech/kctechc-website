@@ -786,24 +786,40 @@ Insights`. Departments are a dropdown on desktop and a labelled group in the mob
 
 ### Hero image provenance
 
-Every hero backdrop is a Wikimedia Commons file with a licence that permits commercial use
-without royalty, chosen so each surface reads as its own subject rather than reusing one photo.
+The department and corporate-page heroes are Wikimedia Commons files with a licence that permits
+commercial use without royalty, chosen so each surface reads as its own subject rather than reusing
+one photo. The two corporate **entry points** (`/` and `/[locale]`) instead use business-supplied
+brand artwork.
+
+#### Corporate entry points (gateway `/` and localized home)
+
+- `/hero/corporate-v4.jpg` — the client's own composite artwork: the KC Technology tower behind
+  solar-roofed residential blocks, with marketing-analytics overlays. Supplied via
+  `https://imgur.com/a/iSgQraa` (one 1408x768 JPEG in the album). **Provenance is unverified**: it
+  arrived as an Imgur album with no licence statement, and the client asserts it is the company's
+  own artwork. No attribution obligation is known, so the hero renders no credit. If that assertion
+  is wrong, replace it before launch.
+  It is read from `HOME_HERO_IMAGE` (`src/lib/config/site.ts`) by both entry points, so the two
+  cannot drift onto different photos again — `hero-images.test.ts` asserts both page modules render
+  `<HeroMedia src={HOME_HERO_IMAGE} />`.
+  The source is only 1408px wide, so the shipped file is Lanczos-upscaled to 2048x1117 with a light
+  unsharp pass (392 KB). That clears the 1600px full-bleed floor; it is a floor-clearing measure,
+  not extra detail.
+  It supersedes `corporate-v3.jpg` ("Fiber optic cable installation", CC BY 4.0), which showed a
+  cable trench — a true but narrow subject for a page that leads with three departments — and
+  carried an outstanding attribution debt. The file is deleted; nothing referenced it any more.
 
 #### Department backdrops
 
-The corporate hero reads as infrastructure/engineering and the Digital Marketing hero reads as the
-department's own commercial subject.
+The Digital Marketing hero reads as the department's own commercial subject.
 
-- `/hero/corporate-v3.jpg` — "Fiber optic cable installation" (Rubin Observatory/NSF/AURA),
-  **CC BY 4.0**, requires attribution. Source:
-  `https://commons.wikimedia.org/wiki/File:Fiber_optic_cable_installation_(rubin-20170124-101126).jpg`.
 - `/hero/digital-marketing-v3.jpg` — "Mini shopping cart placed on a table next to a laptop"
   (Shixart1985), **CC BY 2.0**, requires attribution. Source:
   `https://commons.wikimedia.org/wiki/File:Mini_shopping_cart_placed_on_a_table_next_to_a_laptop_in_a_modern_office_setting.jpg`.
 
-Both files were cropped to 16:9 and resized (corporate 2048×1152, DM 2560×1440) before
-commit. The attribution obligation for these two CC BY files is **not yet rendered in the UI**;
-surface a credit (or swap to the CC0 alternatives below) before launch.
+The file was cropped to 16:9 and resized to 2560×1440 before commit. Its attribution obligation is
+**not yet rendered in the UI**; surface a credit (or swap to the CC0 alternative below) before
+launch.
 
 - `/hero/real-estate-v3.jpg` — "Modern residential facade" (Samuel Zeller, via Unsplash),
   **CC0**, no attribution obligation. Source:
@@ -848,9 +864,10 @@ them before launch. The Imgur originals top out at **1024px** wide, so these are
 corporate backdrops and `next/image` cannot serve a wider variant than the source (the floor in
 `hero-images.test.ts` is 600 for exactly this reason).
 
-The older `corporate-v3.jpg` and `digital-marketing-v3.jpg` above still render no credit and remain
-the outstanding attribution debt. The superseded `services-v1.jpg`, `gallery-v1.jpg` and
-`contact-v1.jpg` (all CC BY Commons files) were removed once nothing referenced them.
+`digital-marketing-v3.jpg` above still renders no credit and remains the outstanding attribution
+debt. The superseded `corporate-v3.jpg` (CC BY 4.0, retired for the business-supplied
+`corporate-v4.jpg`) and the older `services-v1.jpg`, `gallery-v1.jpg` and `contact-v1.jpg` (all
+CC BY Commons files) were removed once nothing referenced them.
 
 ### Hero image gotchas worth not rediscovering
 
@@ -4475,3 +4492,79 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   save on a deployment, the new visible message names the failure (`unconfigured`,
   `error`), and the first thing to check is that migration 81 (`product_favorites` /
   `insight_favorites`) has been applied to that database.
+- The two corporate entry points now carry the business-supplied brand artwork as their hero:
+  `public/hero/corporate-v4.jpg` (2048x1117, 392 KB), read through `HOME_HERO_IMAGE` by both
+  `src/app/(site)/page.tsx` and `src/app/(site)/[locale]/page.tsx`. It shows the company's own
+  tower over solar-roofed buildings with analytics overlays, so the first screen reads as the whole
+  company rather than as one department, and it replaces the CC BY fibre-optic-trench photograph
+  (`corporate-v3.jpg`, deleted) that carried an attribution debt. Hero copy measures 6.4-9.9:1
+  against it at 320/390/1440. `hero-images.test.ts` asserts both page modules use the constant.
+- The phone-width header overlap is fixed: the wordmark no longer renders below `sm`, where it used
+  to paint over the language switcher (115px of overlap at 320px, 45px at 390px). The monogram
+  remains, the name stays in the accessible name via an `sr-only` span, and the desktop bar is
+  unchanged. Measured overlap is 0 at 320/360/375/390/414/430.
+- 1978 Vitest tests pass (191 files); `tsc --noEmit` and ESLint are clean and the production build
+  succeeds. Lighthouse with `--throttling-method=devtools`: `/en`, `/fr` and `/` are accessibility
+  100 / best-practices 100 / SEO 100 on both presets (mobile performance 95-96; desktop
+  100/100/100/100). Image audit at 320/390/768/1440 across twelve routes: no horizontal overflow,
+  every image decoded, nothing distorted.
+
+### The corporate entry-point hero, and the phone-width header overlap
+
+- **Both corporate entry points read one constant, `HOME_HERO_IMAGE`.** `/` and `/[locale]` are
+  separate page modules that each hard-coded a hero path, and a literal in two places is how they
+  drift (they shared `corporate-v3.jpg` for months). `hero-images.test.ts` now asserts both modules
+  render `<HeroMedia src={HOME_HERO_IMAGE} />`, so a future "just this page" edit fails the suite.
+- **The header wordmark overlapped the language switcher below ~440px, and it was pre-existing.**
+  The row is `grid-cols-[1fr_auto_1fr]`; the logo cell carried `justify-self-start`, which makes a
+  grid item `fit-content` — it may exceed its track, so the `min-w-0` + `truncate` chain inside it
+  never engaged and the text painted over the right-hand group. Measured on the running build: at
+  320px the logo cell ended at x=189 while the actions began at x=74 (115px of overlap), at 390px
+  it was 45px, at 430px still 5px. The bar only fits from ~440px up.
+- **The fix is to stop rendering the wordmark below `sm`, not to truncate it.** Truncating "KC
+  Technology" to "KC Techno…" at 390px is worse than the monogram alone, and the monogram plus the
+  three controls still need ~400px of a 280px content box at 320px — no gap or padding tweak
+  closes that. `Logo` renders the wordmark `hidden sm:flex` and carries the name in an `sr-only`
+  span for the phone widths, which is itself `sm:hidden` so a screen reader does not hear the name
+  twice at `sm` and up. Verified at 320/360/375/390/414/430 (overlap 0) and 640-1600 (unchanged,
+  French still fits inside the 1168px budget).
+- **`label-content-name-mismatch` still passes, and it is worth checking the AX name rather than
+  guessing.** `Accessibility.getPartialAXTree` on the lockup returns "KC Technology Corporation" at
+  320/390 and the visible name plus subtitle from 640 up. Do not add an `aria-label` to "fix" the
+  hidden case: an explicit label cannot contain both states, which is exactly the trap the original
+  comment describes.
+- **A Lighthouse run needs `--throttling-method=devtools` and is best launched detached.** With it,
+  `/en`, `/fr` and `/` measured accessibility 100 / best-practices 100 / SEO 100 on the mobile
+  preset (performance 95-96) and 100/100/100/100 on the desktop preset, with `color-contrast`,
+  `label-content-name-mismatch`, `image-aspect-ratio`, `image-size-responsive` and `target-size` all
+  passing. `lighthouse` is not in the repo's dependencies; `npm i lighthouse --prefix /tmp/lh` and
+  point `CHROME_PATH` at `/usr/bin/chromium`.
+
+### Auditing "do the images display well on mobile?" without fooling yourself
+
+Three measurement traps cost a full pass each on this audit; all three produce a confident, wrong
+answer.
+
+- **A programmatic scroll does not load lazy images.** Chrome defers `loading="lazy"` images until
+  scrolling *settles*, so a `for (y += 600) window.scrollTo(...)` loop with 200-300ms between steps
+  leaves every below-the-fold image at `complete: false, currentSrc: ''` — which reads as "the site
+  ships 25 broken images". Dwell at least a second per position (or scroll to each image's own
+  offset and wait), and only then assert `naturalWidth > 0`. With dwell, all 26 images on `/en`
+  decode at 320 and 390.
+- **An image inside a horizontally scrolling strip is not a defect when it is unloaded.** The
+  homepage marquee holds twelve tiles across ~3000px; at 320px only the first four are within
+  Chrome's load distance, so the rest sit at `naturalWidth: 0` until the drift or a swipe brings
+  them in. Check the tiles that are actually within the viewport before reporting anything.
+- **`visibility: hidden` on a text element also hides that element's own background.** Hiding the
+  copy to sample the photo behind it is the right method, but when the text's parent is a pill or a
+  `bg-ink-950` row, hiding it removes the very background the label sits on: the capability strip
+  then measured 3.42:1 against the solar roof behind it, and the teal CTAs 1.1-1.5:1. Exclude any
+  element that paints its own background, or compare it against that background, not the photo.
+- **Fixed overlays land at the wrong offset inside a beyond-viewport clip.** The PWA install banner
+  (`aside.fixed inset-x-3 bottom-3`) painted once inside the hero clip and read as a 1.05:1 failure
+  on the location line. Set every `position: fixed` element to `display: none` before capturing.
+- **What the audit did confirm, on the shipped build at 320/390/768/1440:** zero horizontal overflow
+  on twelve routes, every image decoded, no image with `object-fit: fill` (so nothing is stretched —
+  `cover`/`contain` everywhere), and no element poking past the viewport outside an
+  `overflow-hidden` ancestor. Hero copy over the new artwork measures 6.4-9.9:1 at 320, 390 and
+  1440; the hero photograph is clearly visible on mobile (the scrim transmits 22%).

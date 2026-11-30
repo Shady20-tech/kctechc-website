@@ -13,7 +13,7 @@ import { DepartmentCard } from "@/components/ui/DepartmentCard";
 import { SiteIndex } from "@/components/ui/SiteIndex";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
 import { HeroMedia } from "@/components/ui/HeroMedia";
-import { DEPARTMENTS, SITE } from "@/lib/config/site";
+import { DEPARTMENTS, HOME_HERO_IMAGE, SITE } from "@/lib/config/site";
 import { buildShowcasePanels } from "@/lib/content/department-showcase";
 import { getSiteContent } from "@/lib/config/site-content";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
@@ -65,7 +65,7 @@ export default async function LocalizedHomePage({
       {/* Hero. The dark ink band is what gives the localized home the same
           corporate weight as the gateway, instead of a pale page header. */}
       <section className="on-ink relative overflow-hidden bg-ink-950">
-        <HeroMedia src="/hero/corporate-v3.jpg" />
+        <HeroMedia src={HOME_HERO_IMAGE} />
         <div aria-hidden="true" className="absolute inset-0 bg-grid" />
         <div aria-hidden="true" className="absolute inset-0 bg-glow" />
         <div className="relative container-page py-20 sm:py-24 lg:py-28">
