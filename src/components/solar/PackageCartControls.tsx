@@ -32,8 +32,13 @@ import { cartErrorMessage } from "@/lib/store/cart-error-messages";
  * The confirmation is announced through a live region so a screen-reader user
  * learns the package was added without the layout moving.
  *
- * A cart belongs to an account, so a signed-out visitor is offered a sign-in link
- * in place of the cart button; the action refuses an anonymous caller regardless.
+ * **The cart button is only rendered for an account.** A cart belongs to one, and
+ * the account store reports `null` until `/api/account/summary` answers, so the
+ * control renders nothing in that state rather than flashing a button a visitor
+ * without an account cannot use. A visitor known to be signed out is offered the
+ * sign-in link instead, beside the request-info path, which stays available to
+ * everyone because asking about a package is an enquiry rather than a purchase.
+ * The action refuses an anonymous caller regardless.
  */
 export function PackageCartControls({
   productId,
@@ -71,7 +76,7 @@ export function PackageCartControls({
     </Link>
   );
 
-  if (summary?.signedIn === false) {
+  if (summary && !summary.signedIn) {
     return (
       <div className="flex flex-wrap items-center gap-3">
         <SignInToBuy locale={locale} next={pathname} />
@@ -80,9 +85,11 @@ export function PackageCartControls({
     );
   }
 
+  const signedIn = summary?.signedIn === true;
+
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {productId ? (
+      {signedIn && productId ? (
         <Button
           type="button"
           variant="accent"

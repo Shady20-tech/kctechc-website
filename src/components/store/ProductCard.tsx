@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AddToCartButton } from "./AddToCartButton";
 import { ProductImageFrame } from "./ProductImageFrame";
 import { FavoriteButton } from "@/components/favorites/FavoriteButton";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -9,6 +10,7 @@ import { primaryImage } from "@/lib/store/types";
 import {
   availabilityLabelKey,
   formatPrice,
+  isPurchasable,
   type LocalizedProduct,
   type ProductAvailability,
 } from "@/lib/store/types";
@@ -20,6 +22,12 @@ import {
  * name is the accessible link text, so a screen reader announces the product
  * rather than "image, image". The image keeps its own `alt` because it is
  * meaningful content in the card's visual design.
+ *
+ * The add-to-cart control is the card's one interactive sibling, placed after the
+ * link for the same reason the save button is: nesting a button in an anchor is
+ * invalid markup and the click would navigate instead of adding. It renders only
+ * for a product that can actually be bought, and only for a visitor with an
+ * account.
  */
 
 /** Availability badge tone. Colour reinforces the label, never replaces it. */
@@ -77,7 +85,7 @@ export function ProductCard({
       </div>
       <Link
         href={href}
-        className="flex h-full flex-col focus-visible:outline-none"
+        className="flex flex-1 flex-col focus-visible:outline-none"
       >
         <div className="overflow-hidden border-b border-border bg-surface-sunken">
           <ProductImageFrame
@@ -114,6 +122,25 @@ export function ProductCard({
           ) : null}
         </div>
       </Link>
+
+      {/* Add to cart, on the card rather than only on the product page.
+          Outside the `<Link>` because a button inside a link is invalid and the
+          click would navigate. The control renders nothing at all for a visitor
+          without an account (`signedOutFallback="none"`): a card has no room for
+          the sign-in explanation, and the store must not offer a purchase control
+          to someone who cannot complete one. The wrapper is the control's own
+          element, so an absent button leaves no padding behind. */}
+      {isPurchasable(product.availability) && product.stock > 0 ? (
+        <AddToCartButton
+          productId={product.id}
+          productSlug={product.slug}
+          locale={locale}
+          size="sm"
+          fullWidth
+          signedOutFallback="none"
+          className="px-6 pb-6"
+        />
+      ) : null}
     </article>
   );
 }

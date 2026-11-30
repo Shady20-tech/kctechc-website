@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Check, ShoppingCart } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { SignInToBuy } from "@/components/store/SignInToBuy";
-import { Button } from "@/components/ui/Button";
+import { Button, type ButtonSize } from "@/components/ui/Button";
 import { useAccountSummary } from "@/lib/hooks/use-account-summary";
 import { setCartSummary } from "@/lib/hooks/use-cart-summary";
 import type { Locale } from "@/lib/i18n/locales";
@@ -22,11 +22,21 @@ import { cartErrorMessage } from "@/lib/store/cart-error-messages";
  * The confirmation is announced through a live region rather than only changing
  * the button's appearance, so a screen-reader user learns the item was added.
  *
- * A cart belongs to an account, so a visitor the account store reports as signed
- * out is offered a sign-in link instead. That is a courtesy, not the control: the
- * action refuses an anonymous caller whatever this renders, and the store reports
- * `null` until `/api/account/summary` answers, so the server markup is the plain
- * button and no signed-in visitor sees a sign-in prompt flash.
+ * **A cart belongs to an account, so the control is only rendered for an account.**
+ * The store reports `null` until `/api/account/summary` answers, and nothing is
+ * rendered in that state: the public pages are prerendered without a session, so
+ * the alternative is a button in the server markup that a visitor without an
+ * account would see and could not use. The consequence is that a signed-in
+ * visitor sees the control appear once the answer arrives — a deliberate trade in
+ * favour of never showing a purchase control to someone who cannot buy.
+ *
+ * A visitor known to be signed out gets the sign-in link on a product page, where
+ * a bare price with no action reads as a broken store. A card passes
+ * `signedOutFallback="none"` instead: there is no room for the explanation, and
+ * the card is one of many.
+ *
+ * Hiding the control is a courtesy, never the control itself: `addToCartAction`
+ * refuses an anonymous caller whatever this renders.
  */
 export function AddToCartButton({
   productId,
@@ -34,6 +44,10 @@ export function AddToCartButton({
   locale,
   disabled = false,
   disabledReason,
+  size = "lg",
+  fullWidth = false,
+  signedOutFallback = "signIn",
+  className,
 }: {
   productId: string;
   /**
@@ -45,6 +59,15 @@ export function AddToCartButton({
   locale: Locale;
   disabled?: boolean;
   disabledReason?: string;
+  /** `sm` for a card, `lg` for the product page's primary action. */
+  size?: ButtonSize;
+  fullWidth?: boolean;
+  /**
+   * What a visitor known to be signed out sees: the sign-in link on a product
+   * page, nothing on a card.
+   */
+  signedOutFallback?: "signIn" | "none";
+  className?: string;
 }) {
   // Derived from the locale rather than received: a function cannot cross the
   // Server/Client boundary, and the translator is pure and isomorphic.
@@ -55,8 +78,12 @@ export function AddToCartButton({
   const [added, setAdded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (summary?.signedIn === false) {
-    return <SignInToBuy locale={locale} next={pathname} />;
+  if (!summary) return null;
+
+  if (!summary.signedIn) {
+    return signedOutFallback === "signIn" ? (
+      <SignInToBuy locale={locale} next={pathname} />
+    ) : null;
   }
 
   if (disabled) {
@@ -68,11 +95,12 @@ export function AddToCartButton({
   }
 
   return (
-    <div>
+    <div className={className}>
       <Button
         type="button"
         variant="primary"
-        size="lg"
+        size={size}
+        className={fullWidth ? "w-full" : undefined}
         disabled={pending}
         onClick={() => {
           setError(null);

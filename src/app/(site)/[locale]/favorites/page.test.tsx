@@ -15,6 +15,21 @@ vi.mock("next/navigation", () => ({
   redirect,
   notFound: vi.fn(),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/en/favorites",
+}));
+
+// The product cards carry the add-to-cart island, which asks the account store
+// for the session. Mocked so the page suite needs no network answer.
+vi.mock("@/lib/hooks/use-account-summary", () => ({
+  useAccountSummary: () => ({ signedIn: true }),
+}));
+
+vi.mock("@/lib/hooks/use-cart-summary", () => ({
+  setCartSummary: vi.fn(),
+}));
+
+vi.mock("@/lib/store/cart-actions", () => ({
+  addToCartAction: vi.fn(),
 }));
 
 vi.mock("@/lib/hooks/use-favorite-ids", () => ({

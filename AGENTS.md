@@ -4395,3 +4395,31 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   service-role client.
 - 1954 Vitest tests pass (188 files), `tsc --noEmit` is clean, ESLint is clean, and the production
   build succeeds (142/142 static pages).
+
+### Add to cart is on the card, and only for an account
+
+- **The control now sits on every purchasable product card**, not only on the product page. It is a
+  sibling of the card's `<Link>` (a button inside an anchor is invalid and the click navigates),
+  which is why the card's link changed from `h-full` to `flex-1`: as one of two children it has to
+  take the remaining space, or the card's `overflow-hidden` clips the control.
+- **Nothing is rendered until the account store reports a signed-in visitor.** The store answers
+  `null` until `/api/account/summary` returns, and the old behaviour rendered the real button in that
+  state — which meant the prerendered HTML carried a purchase control that every anonymous visitor
+  could see and none could use. `summary === null` now renders nothing, so the button is never part
+  of the anonymous page. A signed-in visitor sees it appear once the answer arrives; that flash is
+  the price of never showing a dead control.
+- **A product page still offers the sign-in link; a card does not.** `signedOutFallback="signIn"`
+  (the default, used on the product page) keeps `SignInToBuy` so a visitor is not left with a price
+  and no route forward; the card passes `"none"` because one card among many has no room for the
+  explanation. Either way the add-to-cart button itself is absent.
+- **The card renders the control only for a product that can be bought** (`isPurchasable` and
+  `stock > 0`, the same predicate the product page uses), so an out-of-stock card shows its badge
+  and no dead button.
+- **The wrapper is the control's own element** (`className` lands on the button's outer div), so a
+  card with no control has no leftover padding where one would have been.
+- `PackageCartControls` follows the same rule: no cart button until the session is known and signed
+  in, while the request-info link stays available to everyone because an enquiry is not a purchase.
+- Hiding the control is a courtesy, never the control: `addToCartAction` still refuses an anonymous
+  caller, and the store index is prerendered, so nothing here is a security boundary.
+- `ProductCard.test.tsx` (6) and `PurchaseAccountGate.test.tsx` (9) pin the three states —
+  unknown, signed out, signed in — for the card, the product button and the package control.
