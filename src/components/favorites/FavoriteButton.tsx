@@ -8,6 +8,7 @@ import { toggleFavoriteAction } from "@/lib/favorites/actions";
 import type { FavoriteEntityType } from "@/lib/favorites/types";
 import {
   requestFavoriteSummary,
+  setFavoriteSaved,
   useFavoriteIds,
 } from "@/lib/hooks/use-favorite-ids";
 import type { Locale } from "@/lib/i18n/locales";
@@ -30,6 +31,12 @@ import { createTranslator } from "@/lib/i18n/translator";
  *
  * The button is a sibling of the card's link, never a descendant. A button inside
  * an anchor is invalid and would also follow the link when the heart is clicked.
+ *
+ * A successful toggle is written into the shared id store **before** the route is
+ * refreshed, so the filled heart survives the re-render that removes a saved item
+ * from the favourites list. A refused write rolls the heart back and says so
+ * visibly: a heart that quietly returns to empty looks like a broken control, and
+ * "it did not save" is information the customer needs.
  */
 export function FavoriteButton({
   locale,
@@ -75,6 +82,7 @@ export function FavoriteButton({
               setError(t(`favorites.errors.${result.status}`));
               return;
             }
+            setFavoriteSaved(entityType, entityId, result.saved);
             setOverride(result.saved);
             void requestFavoriteSummary(true);
             router.refresh();
@@ -102,7 +110,10 @@ export function FavoriteButton({
         </button>
       </form>
       {error ? (
-        <span role="status" className="visually-hidden">
+        <span
+          role="status"
+          className="absolute right-0 top-full z-20 mt-1 w-max max-w-[14rem] rounded-field bg-ink-950/90 px-2 py-1 text-xs font-medium text-white shadow-raised"
+        >
           {error}
         </span>
       ) : null}

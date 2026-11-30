@@ -4423,3 +4423,55 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   caller, and the store index is prerendered, so nothing here is a security boundary.
 - `ProductCard.test.tsx` (6) and `PurchaseAccountGate.test.tsx` (9) pin the three states —
   unknown, signed out, signed in — for the card, the product button and the package control.
+
+### Favourite hearts, the bell's badge, the avatar notice and related products
+
+- **A heart's filled state now lives in the shared id store, not only in the
+  component.** `toggleFavoriteAction` returns the new state, the button writes it with
+  `setFavoriteSaved(entityType, entityId, saved)` and *then* calls `router.refresh()`.
+  Before that, the heart was held by a local `override`, and the refresh that the
+  favourites list needs (a removed item must disappear) re-renders the route; anything
+  that remounted the card fell back to the summary fetched *before* the write and
+  painted the heart empty again — a save that looked like it had not happened. The
+  store is now the answer every heart on the page reads, so the order is: write, commit,
+  refresh.
+- **A refused write is shown, not whispered.** The failure message used to be a
+  `visually-hidden` live region, so a heart that quietly emptied looked like a broken
+  control. It is a small ink pill under the heart now, and `FavoriteButton.test.tsx`
+  asserts it is not `visually-hidden`.
+- **The bell is a tinted pill that turns amber when there is work.** A bare
+  `text-white/80` glyph on an ink bar reads as decoration. The badge carries the record
+  count (`1`, `2`, … `9+`) on an amber disc with a ring in the bar's own colour, the
+  trigger tints amber while `total > 0`, and the panel header repeats the total. A
+  single notification therefore reads `1` on the icon, which is the number the user
+  asked for; `NotificationBell.test.tsx` pins the `1` case and that the amber state
+  appears only when something is waiting.
+- **The avatar confirmation clears itself after seven seconds** (`SUCCESS_NOTICE_MS` in
+  `AvatarForm`). It confirms something already visible (the new picture), so leaving it
+  up turns a confirmation into clutter. It is keyed to the action's state object, so a
+  second upload shows its own notice instead of inheriting the first one's dismissal,
+  and a *failure* is deliberately not transient. `AvatarForm.test.tsx` (3) covers both
+  halves with fake timers and was proven by raising the constant to 70s.
+- **The product page's "other products" row is cards, not a list of titles.** It was
+  three underlined links with a price, which could not be opened, saved or added to the
+  cart, and there was no way to reach the rest of the category from it. It now renders
+  `ProductGrid` — the same cards as the category page — followed by a "See all products
+  in {category}" button.
+- **Related products come from the category first, then the department.** A catalogue in
+  which each product has its own category (the solar packages are one) would otherwise
+  show an empty row. `pickRelatedProducts` (`src/lib/store/related.ts`) takes the
+  category matches, tops them up from the department catalogue, drops the product being
+  viewed and caps the row at `RELATED_PRODUCT_LIMIT` (6). It is pure, so the ordering is
+  tested without a database (`related.test.ts`, 4).
+- `store.product.relatedSeeAll` is the new message key, in both locales; the heading
+  keeps the existing `store.product.relatedHeading`.
+- 1976 Vitest tests pass (191 files); `tsc --noEmit`, ESLint and the production build
+  are clean (142/142 static pages). The preview serves `/en/insights`,
+  `/en/electrical-services/store` and `/en/electrical-services/packages` with 200.
+- **What could not be verified here:** this container has no Supabase stack, so the
+  store, insights and dashboards render their honest empty states. The four changes are
+  covered by component and helper tests rather than by a click-through against real
+  rows. The favourites write path itself was unchanged — if a heart still refuses to
+  save on a deployment, the new visible message names the failure (`unconfigured`,
+  `error`), and the first thing to check is that migration 81 (`product_favorites` /
+  `insight_favorites`) has been applied to that database.

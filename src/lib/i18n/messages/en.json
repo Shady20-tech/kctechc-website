@@ -1521,6 +1521,7 @@
       "addedToCart": "Added to your cart",
       "notPurchasable": "Not available to order",
       "relatedHeading": "Other products",
+      "relatedSeeAll": "See all products in {category}",
       "priceNote": "Price includes applicable taxes.",
       "backToStore": "Back to store",
       "signInToBuy": "Sign in to buy",

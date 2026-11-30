@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { Avatar } from "@/components/admin/Avatar";
@@ -22,7 +22,15 @@ import { useImageOptimiser } from "@/lib/uploads/use-image-optimiser";
  * downscaled in the browser first, then checked again on the server; the message
  * the user sees on rejection comes from the action's verdict, not from anything
  * the browser decided.
+ *
+ * The success notice clears itself after `SUCCESS_NOTICE_MS`. It confirms an
+ * action that has already visibly happened (the new picture is on screen), so
+ * leaving it up permanently turns a confirmation into clutter that is still
+ * sitting there on the next visit.
  */
+/** How long the "picture updated" confirmation stays on screen. */
+const SUCCESS_NOTICE_MS = 7_000;
+
 export function AvatarForm({
   currentUrl,
   name,
@@ -40,6 +48,18 @@ export function AvatarForm({
   const [fileTooLarge, setFileTooLarge] = useState(false);
   const { optimising, optimise } = useImageOptimiser();
 
+  // Identified by the state object rather than a boolean, so a second upload
+  // shows its own notice instead of inheriting the previous one's dismissal.
+  const [dismissed, setDismissed] = useState<ProfileUpdateState | null>(null);
+  useEffect(() => {
+    if (!state?.ok) return;
+    const timer = window.setTimeout(
+      () => setDismissed(state),
+      SUCCESS_NOTICE_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [state]);
+
   return (
     <section aria-labelledby="avatar-heading" className="space-y-4">
       <div>
@@ -56,7 +76,7 @@ export function AvatarForm({
             ""}
         </Notice>
       ) : null}
-      {state?.ok ? (
+      {state?.ok && dismissed !== state ? (
         <Notice tone="success">{labels.avatarUpdated ?? ""}</Notice>
       ) : null}
       {fileTooLarge ? (

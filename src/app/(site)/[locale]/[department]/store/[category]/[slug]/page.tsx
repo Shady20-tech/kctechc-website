@@ -7,6 +7,7 @@ import { AddToCartButton } from "@/components/store/AddToCartButton";
 import { FavoriteButton } from "@/components/favorites/FavoriteButton";
 import { AvailabilityBadge } from "@/components/store/ProductCard";
 import { ProductGallery } from "@/components/store/ProductGallery";
+import { RelatedProducts } from "@/components/store/RelatedProducts";
 import { BackLink } from "@/components/ui/BackLink";
 import { Badge } from "@/components/ui/Badge";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs";
@@ -22,9 +23,14 @@ import {
   loadCategoryRecord,
   loadProductBySlug,
   loadProductRecords,
+  loadProducts,
   loadProductsInCategory,
 } from "@/lib/store/loaders";
 import { isCanonicalUrlSlug } from "@/lib/store/slug-resolution";
+import {
+  RELATED_PRODUCT_LIMIT,
+  pickRelatedProducts,
+} from "@/lib/store/related";
 import { productImageSrc } from "@/lib/store/storage";
 import {
   conditionLabelKey,
@@ -160,11 +166,20 @@ export default async function ProductDetailPage({
 
   const productPath = `/${resolved}${storePath}/${category.slug}/${product.slug}`;
 
-  const related = (
+  // Same-category items first, topped up from the department when the category is
+  // thin, so the row is never empty in a catalogue where each product has its own
+  // category. The full category stays one click away through the "See all" link.
+  const othersInCategory = (
     await loadProductsInCategory(product.categorySlug, resolved, department)
-  )
-    .filter((entry) => entry.id !== product.id)
-    .slice(0, 3);
+  ).filter((entry) => entry.id !== product.id);
+  const related = pickRelatedProducts({
+    othersInCategory,
+    catalogue:
+      othersInCategory.length >= RELATED_PRODUCT_LIMIT
+        ? []
+        : await loadProducts(resolved, department),
+    excludeId: product.id,
+  });
 
   const image = primaryImage(product.images);
   const imageUrl = image ? productImageSrc(image, product.sku) : null;
@@ -407,27 +422,13 @@ export default async function ProductDetailPage({
 
       {related.length > 0 ? (
         <SectionBand labelledBy="product-related-heading">
-          <h2
-            id="product-related-heading"
-            className="text-xl font-semibold text-ink-900 sm:text-2xl"
-          >
-            {t("store.product.relatedHeading")}
-          </h2>
-          <ul className="mt-6 grid gap-4 sm:grid-cols-3">
-            {related.map((entry) => (
-              <li key={entry.id}>
-                <Link
-                  href={`/${resolved}${storePath}/${category.slug}/${entry.slug}`}
-                  className="text-sm font-medium text-ink-900 underline underline-offset-4 transition-soft hover:text-dept-accent"
-                >
-                  {entry.title}
-                </Link>
-                <p className="mt-1 text-sm text-muted">
-                  {formatPrice(entry.priceMinor, entry.currency, resolved)}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <RelatedProducts
+            products={related}
+            categoryName={category.name}
+            categoryHref={`/${resolved}${storePath}/${category.slug}`}
+            locale={resolved}
+            t={t}
+          />
         </SectionBand>
       ) : null}
 

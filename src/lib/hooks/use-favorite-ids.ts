@@ -85,6 +85,35 @@ export function requestFavoriteSummary(force = false): Promise<void> {
   return inFlight;
 }
 
+/**
+ * Commit one toggle into the store before anything is refetched.
+ *
+ * The heart is optimistic, but its *durable* answer has to live here rather than
+ * only in the component: `router.refresh()` re-renders the route after a toggle
+ * (the favourites list must lose a removed item), and a re-render that remounts
+ * the card would otherwise fall back to the summary fetched before the write and
+ * paint the heart empty again. Writing the id first means every heart on the page
+ * reads the same, already-updated set.
+ */
+export function setFavoriteSaved(
+  entityType: FavoriteEntityType,
+  entityId: string,
+  saved: boolean,
+): void {
+  const current = summary ?? {
+    listing: new Set<string>(),
+    product: new Set<string>(),
+    insight: new Set<string>(),
+  };
+  const next = new Set(current[entityType]);
+  if (saved) next.add(entityId);
+  else next.delete(entityId);
+
+  summary = { ...current, [entityType]: next };
+  requested = true;
+  emit();
+}
+
 function subscribe(onChange: () => void): () => void {
   listeners.add(onChange);
   return () => {

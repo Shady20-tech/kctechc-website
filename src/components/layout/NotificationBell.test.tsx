@@ -41,6 +41,43 @@ describe("NotificationBell", () => {
     expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
   });
 
+  it("shows the number itself for a single notification", () => {
+    // "One notification" has to read as 1 on the icon, not as a bare dot: the
+    // badge is the only part of the control that says how much work is waiting.
+    const one = summariseNotifications([
+      {
+        id: "inquiries_new",
+        kind: "inquiries_new",
+        count: 1,
+        href: "/admin/crm",
+        tone: "warning",
+      },
+    ]);
+    render(
+      <NotificationBell locale="en" items={one.items} total={one.total} />,
+    );
+
+    expect(screen.getByRole("button").textContent).toBe("1");
+    expect(
+      screen.getByRole("button", { name: "Notifications, 1 waiting" }),
+    ).toBeTruthy();
+  });
+
+  it("turns amber only when there is something to read", () => {
+    const { unmount } = render(
+      <NotificationBell
+        locale="en"
+        items={orders.items}
+        total={orders.total}
+      />,
+    );
+    expect(screen.getByRole("button").className).toContain("amber");
+    unmount();
+
+    render(<NotificationBell locale="en" items={[]} total={0} />);
+    expect(screen.getByRole("button").className).not.toContain("amber");
+  });
+
   it("opens a panel listing the queue with its link", () => {
     render(
       <NotificationBell

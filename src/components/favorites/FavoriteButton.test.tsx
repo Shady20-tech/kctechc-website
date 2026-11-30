@@ -5,12 +5,14 @@ const {
   push,
   refresh,
   requestFavoriteSummary,
+  setFavoriteSaved,
   favoriteIds,
   toggleFavoriteAction,
 } = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
   requestFavoriteSummary: vi.fn(),
+  setFavoriteSaved: vi.fn(),
   favoriteIds: { current: null as ReadonlySet<string> | null },
   toggleFavoriteAction: vi.fn(),
 }));
@@ -22,6 +24,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/hooks/use-favorite-ids", () => ({
   useFavoriteIds: () => favoriteIds.current,
   requestFavoriteSummary,
+  setFavoriteSaved,
 }));
 
 vi.mock("@/lib/favorites/actions", () => ({ toggleFavoriteAction }));
@@ -35,6 +38,7 @@ beforeEach(() => {
   push.mockReset();
   refresh.mockReset();
   requestFavoriteSummary.mockReset();
+  setFavoriteSaved.mockReset();
   toggleFavoriteAction.mockReset();
   favoriteIds.current = null;
 });
@@ -69,8 +73,70 @@ describe("FavoriteButton", () => {
         }),
       ).toHaveAttribute("aria-pressed", "true"),
     );
+    // The id is committed to the shared store before the route is refreshed, so
+    // the filled heart survives the re-render that would otherwise fall back to
+    // the summary fetched before the write.
+    expect(setFavoriteSaved).toHaveBeenCalledWith("product", "product-1", true);
+    expect(setFavoriteSaved.mock.invocationCallOrder[0]).toBeLessThan(
+      refresh.mock.invocationCallOrder[0]!,
+    );
     expect(requestFavoriteSummary).toHaveBeenCalledWith(true);
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("keeps the heart filled from the store after a re-render", () => {
+    // What a remount after `router.refresh()` sees: the server default is false,
+    // but the store already holds the id written by the toggle.
+    favoriteIds.current = new Set(["insight-1"]);
+    render(
+      <FavoriteButton
+        locale="en"
+        entityType="insight"
+        entityId="insight-1"
+        defaultSaved={false}
+        returnPath="/en/insights/article"
+        title="Article"
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: t("favorites.remove", { title: "Article" }),
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(document.querySelector(".lucide-heart")).toHaveClass(
+      "text-yellow-400",
+    );
+  });
+
+  it("removes the id from the store when the heart is emptied", async () => {
+    toggleFavoriteAction.mockResolvedValue({ status: "ok", saved: false });
+    favoriteIds.current = new Set(["insight-1"]);
+    render(
+      <FavoriteButton
+        locale="en"
+        entityType="insight"
+        entityId="insight-1"
+        returnPath="/en/insights/article"
+        title="Article"
+      />,
+    );
+
+    fireEvent.submit(
+      screen
+        .getByRole("button", {
+          name: t("favorites.remove", { title: "Article" }),
+        })
+        .closest("form")!,
+    );
+
+    await waitFor(() =>
+      expect(setFavoriteSaved).toHaveBeenCalledWith(
+        "insight",
+        "insight-1",
+        false,
+      ),
+    );
   });
 
   it("renders the saved heart in yellow and the unsaved heart in white", () => {
@@ -191,11 +257,14 @@ describe("FavoriteButton", () => {
         .closest("form")!,
     );
 
+    // Visible, not only announced: a heart that quietly empties again looks like
+    // a broken control, so the refusal has to say something on screen.
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent(
         t("favorites.errors.error"),
       ),
     );
+    expect(screen.getByRole("status")).not.toHaveClass("visually-hidden");
     expect(
       screen.getByRole("button", {
         name: t("favorites.add", { title: "Solar kit" }),

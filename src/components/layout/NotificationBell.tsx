@@ -22,6 +22,12 @@ import type { NotificationItem } from "@/lib/notifications/types";
  * Rendered twice in each shell (mobile bar and desktop bar), so the panel id comes
  * from `useId` rather than a constant: two elements with the same id would make
  * `aria-controls` ambiguous and the document invalid.
+ *
+ * The trigger is a tinted pill rather than a bare glyph, and it turns amber when
+ * there is work waiting: a white outline icon on an ink bar reads as decoration,
+ * and the badge is the only part of the control that has to be noticed. The badge
+ * carries the record count itself (`1`, `2`, … `9+`), because a dot says
+ * "something" and a number says how much.
  */
 export function NotificationBell({
   locale,
@@ -58,12 +64,23 @@ export function NotificationBell({
     };
   }, [open]);
 
+  const hasItems = total > 0;
+
   const buttonTone =
     tone === "ink"
-      ? "text-white/80 hover:bg-white/10 hover:text-white"
-      : "border border-border text-ink-700 hover:bg-surface-alt";
+      ? hasItems
+        ? "border border-amber-300/70 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25"
+        : "border border-white/25 bg-white/10 text-white hover:bg-white/20"
+      : hasItems
+        ? "border border-amber-600 bg-amber-50 text-amber-900 hover:bg-amber-100"
+        : "border border-border bg-surface-alt text-ink-700 hover:bg-surface";
+
+  // A ring in the bar's own colour separates the badge from the trigger it sits
+  // on, which is what keeps the count legible at 11px.
   const badgeTone =
-    tone === "ink" ? "bg-teal-300 text-ink-950" : "bg-teal-700 text-white";
+    tone === "ink"
+      ? "bg-amber-400 text-ink-950 ring-ink-950"
+      : "bg-amber-400 text-ink-950 ring-surface";
 
   const label =
     total > 0
@@ -81,10 +98,10 @@ export function NotificationBell({
         className={`relative inline-flex h-11 w-11 items-center justify-center rounded-control transition-soft ${buttonTone}`}
       >
         <Bell aria-hidden="true" className="h-5 w-5" />
-        {total > 0 ? (
+        {hasItems ? (
           <span
             aria-hidden="true"
-            className={`absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold leading-5 ${badgeTone}`}
+            className={`absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold leading-5 ring-2 ${badgeTone}`}
           >
             {total > 9 ? "9+" : total}
           </span>
@@ -96,8 +113,13 @@ export function NotificationBell({
           id={panelId}
           className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1rem)] rounded-card border border-border bg-surface p-2 shadow-raised"
         >
-          <p className="px-2 py-1 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-            {t("notifications.title")}
+          <p className="flex items-center justify-between gap-2 px-2 py-1 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
+            <span>{t("notifications.title")}</span>
+            {hasItems ? (
+              <span className="rounded-full bg-amber-400 px-2 font-bold text-ink-950">
+                {total}
+              </span>
+            ) : null}
           </p>
 
           {items.length === 0 ? (
@@ -117,11 +139,9 @@ export function NotificationBell({
                       <span className="text-sm font-medium text-ink-900">
                         {t(`notifications.kinds.${item.kind}.title`)}
                       </span>
-                      {item.count > 1 ? (
-                        <span className="shrink-0 rounded-full bg-surface-sunken px-2 text-xs font-semibold tabular-nums text-ink-700">
-                          {item.count}
-                        </span>
-                      ) : null}
+                      <span className="shrink-0 rounded-full bg-surface-sunken px-2 text-xs font-semibold tabular-nums text-ink-700">
+                        {item.count}
+                      </span>
                     </span>
                     <span className="mt-0.5 block text-xs text-muted">
                       {t(`notifications.kinds.${item.kind}.body`, {
