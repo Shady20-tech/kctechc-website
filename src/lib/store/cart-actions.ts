@@ -14,6 +14,7 @@ import {
   writeCartToken,
 } from "@/lib/store/cart";
 import { cartPathFor } from "@/lib/store/product-path";
+import { currentAccount } from "@/lib/auth/guards";
 
 /**
  * Cart Server Actions.
@@ -25,6 +26,12 @@ import { cartPathFor } from "@/lib/store/product-path";
  *
  * Actions return a discriminated result instead of throwing, so the form can show
  * a message next to the button rather than triggering the error boundary.
+ *
+ * A cart belongs to an account, not to a browser. Every write here refuses an
+ * anonymous caller with `unauthenticated`, and the cart and checkout pages
+ * redirect a visitor who is not signed in. The gate is repeated in the action
+ * rather than trusted from the page: a Server Action is a public endpoint, and a
+ * posted request never passes through the page that rendered the button.
  */
 
 export type CartActionResult =
@@ -115,6 +122,8 @@ export async function addToCartAction(input: {
 }): Promise<CartActionResult> {
   const locale: Locale = isLocale(input.locale) ? input.locale : "en";
 
+  if (!(await currentAccount())) return { ok: false, error: "unauthenticated" };
+
   if (!input.productId && !input.sku && !input.productSlug) {
     return { ok: false, error: "invalid_product" };
   }
@@ -167,6 +176,7 @@ export async function updateCartItemAction(input: {
   locale: string;
 }): Promise<CartActionResult> {
   const locale: Locale = isLocale(input.locale) ? input.locale : "en";
+  if (!(await currentAccount())) return { ok: false, error: "unauthenticated" };
 
   const token = await readCartToken();
   if (!token) return { ok: false, error: "no_cart" };
@@ -200,6 +210,7 @@ export async function removeCartItemAction(input: {
   locale: string;
 }): Promise<CartActionResult> {
   const locale: Locale = isLocale(input.locale) ? input.locale : "en";
+  if (!(await currentAccount())) return { ok: false, error: "unauthenticated" };
 
   const token = await readCartToken();
   if (!token) return { ok: false, error: "no_cart" };

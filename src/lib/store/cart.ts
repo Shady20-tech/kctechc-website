@@ -99,17 +99,32 @@ export async function clearCartToken(): Promise<void> {
 }
 
 /**
- * Get the active cart for a token, or null.
+ * What a cart lookup found.
+ *
+ * `empty` and `unavailable` are deliberately separate. A shopper whose database
+ * request failed was previously shown "Your cart is empty", which says their items
+ * are gone when the truth is that the shop could not be read — the same
+ * "unconfigured must be reported, never simulated" rule the rest of the site
+ * follows. A page renders the unavailable notice for `unavailable` and the empty
+ * state only for `empty`.
+ */
+export type CartLookup =
+  | { status: "ok"; cart: Cart }
+  | { status: "empty" }
+  | { status: "unavailable" };
+
+/**
+ * Get the active cart for a token.
  *
  * Expiry is checked in the query as well as by the database default, so a cart
  * whose `expires_at` has passed is treated as absent even before a cleanup job
  * marks it expired.
  */
-export async function getCartByToken(token: string): Promise<Cart | null> {
+export async function getCartResultByToken(token: string): Promise<CartLookup> {
   const supabase = createAdminClient();
-  if (!supabase) return null;
+  if (!supabase) return { status: "unavailable" };
 
-  const { data: cart } = await supabase
+  const { data: cart, error: cartError } = await supabase
     .from("carts")
     .select("id, token, currency, status, expires_at")
     .eq("token", token)
@@ -117,15 +132,20 @@ export async function getCartByToken(token: string): Promise<Cart | null> {
     .gt("expires_at", new Date().toISOString())
     .maybeSingle();
 
-  if (!cart) return null;
+  // A failed read is not an absent cart. `maybeSingle` reports "no row" as
+  // `data: null, error: null`, so only a real error means unavailable.
+  if (cartError) return { status: "unavailable" };
+  if (!cart) return { status: "empty" };
 
-  const { data: items } = await supabase
+  const { data: items, error: itemsError } = await supabase
     .from("cart_items")
     .select(
       "id, product_id, quantity, unit_price_minor, currency, products (slug, sku, title, stock, price_minor, product_categories (slug, departments (slug)), product_media (storage_path, is_primary, position))",
     )
     .eq("cart_id", cart.id)
     .order("created_at", { ascending: true });
+
+  if (itemsError) return { status: "unavailable" };
 
   const lines: CartLine[] = (items ?? []).flatMap((item) => {
     // A product deleted while it sat in a cart leaves an orphan line; skipping it
@@ -167,20 +187,38 @@ export async function getCartByToken(token: string): Promise<Cart | null> {
   const itemCount = lines.reduce((total, line) => total + line.quantity, 0);
 
   return {
-    id: cart.id,
-    token: cart.token,
-    currency: cart.currency,
-    lines,
-    subtotalMinor,
-    itemCount,
+    status: "ok",
+    cart: {
+      id: cart.id,
+      token: cart.token,
+      currency: cart.currency,
+      lines,
+      subtotalMinor,
+      itemCount,
+    },
   };
+}
+
+/** The cart, or null when there is none. For callers that only write to it. */
+export async function getCartByToken(token: string): Promise<Cart | null> {
+  const result = await getCartResultByToken(token);
+  return result.status === "ok" ? result.cart : null;
 }
 
 /** Get the current visitor's cart, if any. */
 export async function getCurrentCart(): Promise<Cart | null> {
+  const result = await getCurrentCartResult();
+  return result.status === "ok" ? result.cart : null;
+}
+
+/**
+ * The current visitor's cart, distinguishing "nothing added" from "the shop could
+ * not be read". Pages use this; the writing paths use the null-returning forms.
+ */
+export async function getCurrentCartResult(): Promise<CartLookup> {
   const token = await readCartToken();
-  if (!token) return null;
-  return getCartByToken(token);
+  if (!token) return { status: "empty" };
+  return getCartResultByToken(token);
 }
 
 /**
@@ -197,10 +235,7 @@ export async function getCurrentCart(): Promise<Cart | null> {
  * This mirrors `resolveOrderDepartments` for orders: the department is read from
  * the data, never assumed to be the default store.
  */
-export function cartHrefForCart(
-  locale: string,
-  cart: Cart | null,
-): string {
+export function cartHrefForCart(locale: string, cart: Cart | null): string {
   return cartPathFor(locale, cart?.lines[0]?.departmentSlug ?? null);
 }
 

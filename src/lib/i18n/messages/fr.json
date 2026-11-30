@@ -53,6 +53,10 @@
     "gallery": "Galerie",
     "blog": "Blog",
     "store": "Boutique",
+    "storeDepartments": {
+      "digital-marketing": "Boutique Marketing digital",
+      "electrical-services": "Boutique Services électriques"
+    },
     "packages": "Kits solaires",
     "account": "Votre compte"
   },
@@ -348,7 +352,14 @@
     "oauthUnavailable": "Cette méthode de connexion n'est pas disponible pour le moment. Veuillez utiliser votre adresse e-mail.",
     "oauthFailed": "Nous n'avons pas pu terminer cette connexion. Veuillez réessayer ou utiliser votre adresse e-mail.",
     "phoneOptionalHint": "Facultatif. Indiquez l'indicatif du pays, par exemple +237 679-202-265.",
-    "write_failed": "Nous n'avons pas pu enregistrer vos réponses. Veuillez réessayer."
+    "write_failed": "Nous n'avons pas pu enregistrer vos réponses. Veuillez réessayer.",
+    "accountRequired": {
+      "heading": "Connectez-vous pour continuer",
+      "body": "Nous répondons à chaque message et à chaque commande depuis un compte réel, afin de vous répondre directement et de conserver votre historique au même endroit. Connectez-vous ou créez un compte, et le formulaire vous attendra.",
+      "signIn": "Se connecter",
+      "createAccount": "Créer un compte",
+      "returnNote": "Vous reviendrez directement sur cette page."
+    }
   },
   "admin": {
     "metaTitle": "Administration",
@@ -1244,6 +1255,7 @@
     "tableScroll": "Tableau défilable",
     "loadingContent": "Chargement du contenu",
     "departmentsMenu": "Menu des départements",
+    "storeMenu": "Menu de la boutique",
     "serviceList": "Liste des services",
     "serviceFeatures": "Ce que ce service couvre",
     "faqList": "Questions fréquentes",
@@ -1510,7 +1522,9 @@
       "notPurchasable": "Non disponible à la commande",
       "relatedHeading": "Autres produits",
       "priceNote": "Le prix inclut les taxes applicables.",
-      "backToStore": "Retour à la boutique"
+      "backToStore": "Retour à la boutique",
+      "signInToBuy": "Connectez-vous pour acheter",
+      "signInHint": "Un compte est nécessaire pour passer une commande."
     },
     "cart": {
       "heading": "Votre panier",
@@ -1532,6 +1546,7 @@
       "errorUnavailable": "Cet article n'est plus disponible.",
       "errorExpired": "Votre panier a expiré. Veuillez ajouter l'article à nouveau.",
       "errorUnconfigured": "La commande n'est pas disponible pour le moment. Veuillez nous contacter pour commander.",
+      "unavailableHeading": "Impossible de charger votre panier",
       "errorGeneric": "Nous n'avons pas pu ajouter cet article. Veuillez réessayer.",
       "decreaseLabel": "Réduire la quantité pour {name}",
       "increaseLabel": "Augmenter la quantité pour {name}",
@@ -1540,7 +1555,8 @@
       "deliveryNote": "La livraison est organisée avec vous après la commande.",
       "secureNote": "Aucun paiement n'est effectué sur ce site.",
       "browseHeading": "Rien pour l'instant ?",
-      "browseBody": "Parcourez la boutique pour trouver du matériel et des kits solaires."
+      "browseBody": "Parcourez la boutique pour trouver du matériel et des kits solaires.",
+      "errorSignIn": "Connectez-vous pour continuer — un compte est nécessaire pour passer une commande."
     },
     "sortNewest": "Plus récents",
     "filtersHeading": "Filtres",
@@ -1822,7 +1838,9 @@
     "paymentFailedTitle": "Le paiement n'a pas abouti",
     "paymentFailedBody": "Votre commande est enregistrée et aucun montant n'a été prélevé. Vous pouvez réessayer le paiement depuis la page de votre commande.",
     "paymentCash": "Payer à la confirmation",
-    "paymentCashHint": "Notre équipe vous contacte pour convenir du moyen : mobile money, virement bancaire ou en personne."
+    "paymentCashHint": "Notre équipe vous contacte pour convenir du moyen : mobile money, virement bancaire ou en personne.",
+    "signInRequiredTitle": "Connectez-vous pour passer votre commande",
+    "signInRequiredBody": "Un compte conserve votre commande, vos coordonnées de livraison et votre confirmation au même endroit. Connectez-vous ou créez un compte, votre panier sera toujours là."
   },
   "order": {
     "metaTitle": "Commande {reference}",

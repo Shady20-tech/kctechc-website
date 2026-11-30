@@ -3,8 +3,9 @@ import {
   INSIGHTS_PATH,
   PROPERTY_SEARCH_PATH,
   SOLAR_PACKAGES_PATH,
-  STORE_PATH,
+  storePathFor,
 } from "@/lib/config/redirects";
+import { DEPARTMENTS_WITH_STORE } from "@/lib/content/defaults";
 import type { Locale } from "@/lib/i18n/locales";
 import type { Translator } from "@/lib/i18n/translator";
 
@@ -48,11 +49,13 @@ export const NAV_PATHS = [
   // is a primary commercial entry point, so it is listed here (and therefore in
   // the sitemap) rather than only linked from the department page.
   SOLAR_PACKAGES_PATH,
-  // The store sits under the Digital Marketing department rather than at the
-  // root, because it is that department's commercial surface. It is listed here
-  // because it is a primary nav entry, and this list is what the sitemap and the
-  // nav-consistency test both read.
-  STORE_PATH,
+  // The storefronts sit under the departments that sell products rather than at
+  // the root, because each is that department's commercial surface. Both are
+  // listed because both are primary nav destinations, and this list is what the
+  // sitemap and the nav-consistency test both read. `DEPARTMENTS_WITH_STORE` is
+  // the same predicate the store routes guard with, so a department cannot be
+  // advertised here without having a store to land on.
+  ...DEPARTMENTS_WITH_STORE.map((slug) => storePathFor(slug)),
   // The property search page is a primary landing surface for the real-estate
   // department. It is listed here because this list is what the sitemap and the
   // nav-consistency test both read, so a public route cannot be linked and
@@ -140,6 +143,14 @@ export function buildPrimaryNav(
       href: `/${locale}${INSIGHTS_PATH}`,
       label: t(INSIGHTS_LABEL_KEY),
     },
-    { kind: "link", href: `/${locale}${STORE_PATH}`, label: t("nav.store") },
+    {
+      kind: "menu",
+      label: t("nav.store"),
+      ariaLabel: t("a11y.storeMenu"),
+      items: DEPARTMENTS_WITH_STORE.map((slug) => ({
+        href: `/${locale}${storePathFor(slug)}`,
+        label: t(`nav.storeDepartments.${slug}`),
+      })),
+    },
   ];
 }

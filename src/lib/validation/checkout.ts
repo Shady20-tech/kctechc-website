@@ -138,6 +138,7 @@ export type CheckoutState =
   | { status: "invalid"; errors: CheckoutFieldErrors }
   | { status: "rate_limited" }
   | { status: "unconfigured" }
+  | { status: "unauthenticated" }
   | { status: "empty_cart" }
   | { status: "out_of_stock"; item: string }
   | { status: "error" };

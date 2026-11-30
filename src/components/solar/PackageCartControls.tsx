@@ -2,8 +2,11 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Check, ShoppingCart } from "lucide-react";
+import { SignInToBuy } from "@/components/store/SignInToBuy";
 import { Button } from "@/components/ui/Button";
+import { useAccountSummary } from "@/lib/hooks/use-account-summary";
 import { setCartSummary } from "@/lib/hooks/use-cart-summary";
 import type { Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
@@ -28,6 +31,9 @@ import { cartErrorMessage } from "@/lib/store/cart-error-messages";
  *
  * The confirmation is announced through a live region so a screen-reader user
  * learns the package was added without the layout moving.
+ *
+ * A cart belongs to an account, so a signed-out visitor is offered a sign-in link
+ * in place of the cart button; the action refuses an anonymous caller regardless.
  */
 export function PackageCartControls({
   productId,
@@ -43,6 +49,8 @@ export function PackageCartControls({
   requestHref: string;
 }) {
   const t = createTranslator(locale).t;
+  const pathname = usePathname();
+  const summary = useAccountSummary(locale, pathname);
   const [pending, startTransition] = useTransition();
   const [added, setAdded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +59,26 @@ export function PackageCartControls({
   // The action answers with the cart path for the department the product belongs
   // to, which is authoritative; this fallback only covers the pre-add render.
   const [cartHref, setCartHref] = useState(defaultCartHref);
+
+  // The request-information path stays available: asking about a package is an
+  // enquiry, and the contact page explains what an enquiry now needs.
+  const requestLink = (
+    <Link
+      href={requestHref}
+      className="inline-flex items-center justify-center gap-2 rounded-control border border-ink-900 px-6 py-3 text-base font-semibold text-ink-900 transition-soft hover:bg-ink-900 hover:text-white"
+    >
+      {t("solarPackages.labels.requestInfo")}
+    </Link>
+  );
+
+  if (summary?.signedIn === false) {
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <SignInToBuy locale={locale} next={pathname} />
+        {requestLink}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-3">

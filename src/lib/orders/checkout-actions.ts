@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { storePathFor } from "@/lib/config/redirects";
-import { getAuthState } from "@/lib/auth/session";
+import { currentAccount } from "@/lib/auth/guards";
 import { checkRateLimit, submissionKeyFrom } from "@/lib/security/rate-limit";
 import { recordAudit } from "@/lib/security/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -67,6 +67,12 @@ export async function submitCheckout(
   _previous: CheckoutState,
   formData: FormData,
 ): Promise<CheckoutState> {
+  // An order belongs to an account. The checkout page already redirects an
+  // anonymous visitor, but the action is a public endpoint and is checked here
+  // too — a posted request never passes through the page that rendered the form.
+  const account = await currentAccount();
+  if (!account) return { status: "unauthenticated" };
+
   const parsed = checkoutSchema.safeParse({
     fullName: formData.get("fullName"),
     email: formData.get("email"),
@@ -113,9 +119,7 @@ export async function submitCheckout(
   const cart = await getCartByToken(token);
   if (!cart || cart.lines.length === 0) return { status: "empty_cart" };
 
-  const authState = await getAuthState();
-  const customerId =
-    authState.status === "authenticated" ? authState.userId : null;
+  const customerId = account.id;
 
   const deliveryMinor = input.fulfillment === "pickup" ? 0 : DELIVERY_FEE_MINOR;
 

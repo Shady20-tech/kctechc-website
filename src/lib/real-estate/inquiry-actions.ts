@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 
+import { currentAccount } from "@/lib/auth/guards";
 import { serverEnv } from "@/lib/config/server-env";
 import { recordAudit } from "@/lib/security/audit";
 import { verifySubmission } from "@/lib/security/bot-verification";
@@ -68,6 +69,11 @@ export async function submitListingInquiry(
   _previous: ListingInquiryState,
   formData: FormData,
 ): Promise<ListingInquiryState> {
+  // A property enquiry is answered to an account, so an anonymous post is refused
+  // here as well as being offered a sign-in prompt on the listing page.
+  const account = await currentAccount();
+  if (!account) return { status: "unauthenticated" };
+
   const requestHeaders = await headers();
 
   const parsed = listingInquirySchema.safeParse({

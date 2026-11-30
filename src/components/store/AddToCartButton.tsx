@@ -2,7 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { Check, ShoppingCart } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { SignInToBuy } from "@/components/store/SignInToBuy";
 import { Button } from "@/components/ui/Button";
+import { useAccountSummary } from "@/lib/hooks/use-account-summary";
 import { setCartSummary } from "@/lib/hooks/use-cart-summary";
 import type { Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
@@ -18,6 +21,12 @@ import { cartErrorMessage } from "@/lib/store/cart-error-messages";
  *
  * The confirmation is announced through a live region rather than only changing
  * the button's appearance, so a screen-reader user learns the item was added.
+ *
+ * A cart belongs to an account, so a visitor the account store reports as signed
+ * out is offered a sign-in link instead. That is a courtesy, not the control: the
+ * action refuses an anonymous caller whatever this renders, and the store reports
+ * `null` until `/api/account/summary` answers, so the server markup is the plain
+ * button and no signed-in visitor sees a sign-in prompt flash.
  */
 export function AddToCartButton({
   productId,
@@ -40,9 +49,15 @@ export function AddToCartButton({
   // Derived from the locale rather than received: a function cannot cross the
   // Server/Client boundary, and the translator is pure and isomorphic.
   const t = createTranslator(locale).t;
+  const pathname = usePathname();
+  const summary = useAccountSummary(locale, pathname);
   const [pending, startTransition] = useTransition();
   const [added, setAdded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  if (summary?.signedIn === false) {
+    return <SignInToBuy locale={locale} next={pathname} />;
+  }
 
   if (disabled) {
     return (

@@ -5,11 +5,13 @@ import {
   QuoteForm,
   type QuoteFormLabels,
 } from "@/components/inquiries/QuoteForm";
+import { AccountRequired } from "@/components/auth/AccountRequired";
 import { SectionBand } from "@/components/layout/PageShell";
 import { JsonLdScript } from "@/components/seo/JsonLdScript";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs";
 import { CtaBand } from "@/components/ui/Cta";
 import { PageIntro } from "@/components/ui/PageIntro";
+import { currentAccount } from "@/lib/auth/guards";
 import { DEPARTMENTS } from "@/lib/config/site";
 import { getSiteContent } from "@/lib/config/site-content";
 import { departmentCopyPrefix } from "@/lib/content/department-copy";
@@ -99,6 +101,14 @@ export default async function QuotePage({
     service && serviceOptions.some((option) => option.slug === service)
       ? service
       : undefined;
+
+  // A quote request is answered to an account, so a visitor without one is
+  // offered a sign-in prompt in place of the form. The service list, the contact
+  // details and the metadata are unchanged.
+  const account = await currentAccount();
+  const returnPath = `/${resolved}/${definition.slug}/quote${
+    defaultService ? `?service=${defaultService}` : ""
+  }`;
 
   const regionOptions = regionsHomeFirst().map((entry) => ({
     slug: entry.slug,
@@ -237,16 +247,24 @@ export default async function QuotePage({
       <SectionBand labelledBy="quote-form-heading">
         <div className="grid gap-10 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <QuoteForm
-              locale={resolved}
-              labels={labels}
-              regionOptions={regionOptions}
-              serviceOptions={serviceOptions}
-              validationMessages={validationMessages}
-              defaultService={defaultService}
-              maxFiles={maxFiles}
-              maxSize={maxSize}
-            />
+            {account ? (
+              <QuoteForm
+                locale={resolved}
+                labels={labels}
+                regionOptions={regionOptions}
+                serviceOptions={serviceOptions}
+                validationMessages={validationMessages}
+                defaultService={defaultService}
+                maxFiles={maxFiles}
+                maxSize={maxSize}
+              />
+            ) : (
+              <AccountRequired
+                locale={resolved}
+                next={returnPath}
+                headingId="quote-form-heading"
+              />
+            )}
           </div>
 
           <div className="space-y-6">

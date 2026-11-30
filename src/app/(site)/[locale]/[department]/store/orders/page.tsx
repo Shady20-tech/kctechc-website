@@ -9,7 +9,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs";
 import { PageIntro } from "@/components/ui/PageIntro";
 import { storePathFor } from "@/lib/config/navigation";
-import { DEPARTMENTS } from "@/lib/config/site";
+import { DEPARTMENTS, type DepartmentSlug } from "@/lib/config/site";
 import { getAuthState } from "@/lib/auth/session";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
@@ -19,6 +19,7 @@ import { readOrderTokens } from "@/lib/orders/tokens";
 import type { OrderStatus, OrderSummary } from "@/lib/orders/types";
 import { formatPrice } from "@/lib/store/types";
 import { departmentScopeProps } from "@/lib/theme/department-scope";
+import { departmentHasStore } from "@/lib/content/defaults";
 
 /**
  * Order history.
@@ -42,6 +43,7 @@ export async function generateMetadata({
   const { locale, department } = await params;
   if (!isLocale(locale)) return {};
   if (!DEPARTMENTS.some((entry) => entry.slug === department)) return {};
+  if (!departmentHasStore(department as DepartmentSlug)) return {};
   const t = createTranslator(locale).t;
   return buildMetadata({
     locale,
@@ -60,6 +62,7 @@ export default async function OrderHistoryPage({
   const { locale, department } = await params;
   if (!isLocale(locale)) notFound();
   if (!DEPARTMENTS.some((entry) => entry.slug === department)) notFound();
+  if (!departmentHasStore(department as DepartmentSlug)) notFound();
 
   const resolved: Locale = locale;
   const t = createTranslator(resolved).t;

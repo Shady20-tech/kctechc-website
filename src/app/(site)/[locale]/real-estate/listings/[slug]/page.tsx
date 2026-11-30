@@ -11,6 +11,7 @@ import {
 } from "@/components/real-estate/ListingCard";
 import { ListingGallery } from "@/components/real-estate/ListingGallery";
 import { VerifiedBadge } from "@/components/real-estate/VerifiedBadge";
+import { AccountGate } from "@/components/auth/AccountGate";
 import { ListingInquiryForm } from "@/components/real-estate/ListingInquiryForm";
 import { JsonLdScript } from "@/components/seo/JsonLdScript";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs";
@@ -71,9 +72,7 @@ export async function generateMetadata({
 
   const { record } = qualifyListing(listing, locale);
   const primary = listingPrimaryImage(record);
-  const imageUrl = primary
-    ? propertyMediaPublicUrl(primary.storagePath)
-    : null;
+  const imageUrl = primary ? propertyMediaPublicUrl(primary.storagePath) : null;
 
   return buildMetadata({
     locale,
@@ -81,9 +80,7 @@ export async function generateMetadata({
     title: record.seo?.title ?? record.title,
     description: record.seo?.description ?? record.description.slice(0, 300),
     noindex: record.seo?.noindex,
-    ...(imageUrl
-      ? { imageUrl, imageAlt: primary?.alt ?? record.title }
-      : {}),
+    ...(imageUrl ? { imageUrl, imageAlt: primary?.alt ?? record.title } : {}),
   });
 }
 
@@ -104,7 +101,9 @@ export default async function PropertyListingPage({
   const qualified = qualifyListing(listing, resolved);
   const record = qualified.record;
 
-  const [allListings] = await Promise.all([loadPublishedListings({ limit: 48 })]);
+  const [allListings] = await Promise.all([
+    loadPublishedListings({ limit: 48 }),
+  ]);
   const related = qualifyListings(
     selectRelatedListings(allListings, record, 3),
     resolved,
@@ -411,59 +410,65 @@ export default async function PropertyListingPage({
           </div>
 
           <div className="min-w-0">
-            <ListingInquiryForm
-              listingId={record.id}
-              locale={resolved}
-              labels={{
-                heading: t("realEstate.inquiry.heading"),
-                intro: t("realEstate.listing.inquiryIntro"),
-                nameLabel: t("realEstate.inquiry.nameLabel"),
-                namePlaceholder: t("realEstate.inquiry.nameLabel"),
-                emailLabel: t("realEstate.inquiry.emailLabel"),
-                emailPlaceholder: t("realEstate.inquiry.emailLabel"),
-                phoneLabel: t("realEstate.inquiry.phoneLabel"),
-                phonePlaceholder: t("realEstate.inquiry.phoneLabel"),
-                phoneHint: t("realEstate.inquiry.phoneLabel"),
-                purposeLabel: t("realEstate.inquiry.purposeLabel"),
-                purposeHint: t("realEstate.inquiry.purposeHint"),
-                purposeNotStated: t("realEstate.inquiry.purposeNotStated"),
-                purposeResidence: t("realEstate.acquisitionPurpose.residence"),
-                purposeInvestment: t("realEstate.acquisitionPurpose.investment"),
-                purposeBusiness: t("realEstate.acquisitionPurpose.business"),
-                purposeOther: t("realEstate.acquisitionPurpose.other"),
-                messageLabel: t("realEstate.inquiry.messageLabel"),
-                messagePlaceholder: t("realEstate.inquiry.messageHint"),
-                messageHint: t("realEstate.inquiry.messageHint"),
-                viewingLabel: t("realEstate.listing.viewingCta"),
-                viewingHint: t("realEstate.listing.inquiryIntro"),
-                consentLabel: t("contact.consentLabel"),
-                submit: t("realEstate.inquiry.submit"),
-                submitting: t("realEstate.inquiry.sending"),
-                successTitle: t("realEstate.inquiry.sentHeading"),
-                successBody: t("realEstate.inquiry.sentBody"),
-                referenceLabel: t("realEstate.listing.referenceLabel"),
-                errorTitle: t("realEstate.inquiry.errorHeading"),
-                errorBody: t("realEstate.inquiry.errors.invalid"),
-                errorSummaryHeading: t("a11y.errorSummary"),
-                rateLimitedTitle: t("realEstate.inquiry.errorHeading"),
-                rateLimitedBody: t("realEstate.inquiry.errors.rate_limited"),
-                unavailableTitle: t("realEstate.inquiry.errorHeading"),
-                unavailableBody: t("realEstate.inquiry.errors.unconfigured"),
-                listingUnavailableTitle: t(
-                  "realEstate.inquiry.unavailableHeading",
-                ),
-                listingUnavailableBody: t(
-                  "realEstate.inquiry.unavailableBody",
-                ),
-              }}
-              validationMessages={{
-                required: t("validation.required"),
-                tooLong: t("validation.tooLong"),
-                tooShort: t("validation.tooShort"),
-                invalidPhone: t("validation.invalidPhone"),
-                consentRequired: t("validation.consentRequired"),
-              }}
-            />
+            <AccountGate locale={resolved}>
+              <ListingInquiryForm
+                listingId={record.id}
+                locale={resolved}
+                labels={{
+                  heading: t("realEstate.inquiry.heading"),
+                  intro: t("realEstate.listing.inquiryIntro"),
+                  nameLabel: t("realEstate.inquiry.nameLabel"),
+                  namePlaceholder: t("realEstate.inquiry.nameLabel"),
+                  emailLabel: t("realEstate.inquiry.emailLabel"),
+                  emailPlaceholder: t("realEstate.inquiry.emailLabel"),
+                  phoneLabel: t("realEstate.inquiry.phoneLabel"),
+                  phonePlaceholder: t("realEstate.inquiry.phoneLabel"),
+                  phoneHint: t("realEstate.inquiry.phoneLabel"),
+                  purposeLabel: t("realEstate.inquiry.purposeLabel"),
+                  purposeHint: t("realEstate.inquiry.purposeHint"),
+                  purposeNotStated: t("realEstate.inquiry.purposeNotStated"),
+                  purposeResidence: t(
+                    "realEstate.acquisitionPurpose.residence",
+                  ),
+                  purposeInvestment: t(
+                    "realEstate.acquisitionPurpose.investment",
+                  ),
+                  purposeBusiness: t("realEstate.acquisitionPurpose.business"),
+                  purposeOther: t("realEstate.acquisitionPurpose.other"),
+                  messageLabel: t("realEstate.inquiry.messageLabel"),
+                  messagePlaceholder: t("realEstate.inquiry.messageHint"),
+                  messageHint: t("realEstate.inquiry.messageHint"),
+                  viewingLabel: t("realEstate.listing.viewingCta"),
+                  viewingHint: t("realEstate.listing.inquiryIntro"),
+                  consentLabel: t("contact.consentLabel"),
+                  submit: t("realEstate.inquiry.submit"),
+                  submitting: t("realEstate.inquiry.sending"),
+                  successTitle: t("realEstate.inquiry.sentHeading"),
+                  successBody: t("realEstate.inquiry.sentBody"),
+                  referenceLabel: t("realEstate.listing.referenceLabel"),
+                  errorTitle: t("realEstate.inquiry.errorHeading"),
+                  errorBody: t("realEstate.inquiry.errors.invalid"),
+                  errorSummaryHeading: t("a11y.errorSummary"),
+                  rateLimitedTitle: t("realEstate.inquiry.errorHeading"),
+                  rateLimitedBody: t("realEstate.inquiry.errors.rate_limited"),
+                  unavailableTitle: t("realEstate.inquiry.errorHeading"),
+                  unavailableBody: t("realEstate.inquiry.errors.unconfigured"),
+                  listingUnavailableTitle: t(
+                    "realEstate.inquiry.unavailableHeading",
+                  ),
+                  listingUnavailableBody: t(
+                    "realEstate.inquiry.unavailableBody",
+                  ),
+                }}
+                validationMessages={{
+                  required: t("validation.required"),
+                  tooLong: t("validation.tooLong"),
+                  tooShort: t("validation.tooShort"),
+                  invalidPhone: t("validation.invalidPhone"),
+                  consentRequired: t("validation.consentRequired"),
+                }}
+              />
+            </AccountGate>
           </div>
         </div>
       </SectionBand>

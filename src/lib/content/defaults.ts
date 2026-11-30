@@ -90,6 +90,28 @@ export function departmentHasServices(department: DepartmentSlug): boolean {
   return DEPARTMENTS_WITH_SERVICES.includes(department);
 }
 
+/**
+ * Departments that sell products, and therefore have a storefront.
+ *
+ * Digital Marketing sells equipment and Electrical Services sells solar packages
+ * and power products; both are stocked catalogues with prices and stock, so both
+ * have a store at `/{locale}/{department}/store`. Real Estate does not: its
+ * inventory is property listings, which have their own browse and detail
+ * surfaces, so a storefront there would be an empty shop.
+ *
+ * This is the single predicate the store routes guard with, the primary nav reads
+ * to build the Store menu, and the sitemap uses to decide which storefronts to
+ * advertise. Adding a department to this list opens its store everywhere at once.
+ */
+export const DEPARTMENTS_WITH_STORE: readonly DepartmentSlug[] = [
+  "digital-marketing",
+  "electrical-services",
+];
+
+export function departmentHasStore(department: DepartmentSlug): boolean {
+  return DEPARTMENTS_WITH_STORE.includes(department);
+}
+
 /** All bundled services, canonical form. */
 export function allServiceRecords(): readonly ServiceRecord[] {
   return SERVICES;

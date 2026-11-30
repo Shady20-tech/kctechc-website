@@ -161,6 +161,12 @@ export function CheckoutForm({
         </Alert>
       ) : null}
 
+      {state.status === "unauthenticated" ? (
+        <Alert tone="warning" title={t("checkout.signInRequiredTitle")}>
+          {t("checkout.signInRequiredBody")}
+        </Alert>
+      ) : null}
+
       {state.status === "unconfigured" ? (
         <Alert tone="error" title={t("checkout.unconfiguredTitle")}>
           {t("checkout.unconfiguredBody")}

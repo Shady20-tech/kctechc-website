@@ -15,7 +15,10 @@ import { DepartmentIcon } from "@/components/ui/DepartmentIcon";
 import { HeroMedia } from "@/components/ui/HeroMedia";
 import { BRAND_COLORS, DEPARTMENTS, DEPARTMENT_EMAILS } from "@/lib/config/site";
 import { departmentCopyPrefix } from "@/lib/content/department-copy";
-import { departmentHasServices } from "@/lib/content/defaults";
+import {
+  departmentHasServices,
+  departmentHasStore,
+} from "@/lib/content/defaults";
 import { loadServices } from "@/lib/content/loaders";
 import { isLocale, LOCALES, type Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
@@ -229,6 +232,18 @@ export default async function DepartmentPage({
                       className="inline-flex items-center rounded-pill border border-white/20 px-5 py-3 text-sm font-semibold text-white transition-soft hover:border-white/40"
                     >
                       {t("nav.packages")}
+                    </Link>
+                  ) : null}
+                  {/* The department's own storefront. Digital Marketing and
+                      Electrical Services both sell products, so the shop is one
+                      click from the department it belongs to rather than only
+                      from the primary nav. */}
+                  {departmentHasStore(definition.slug) ? (
+                    <Link
+                      href={`/${resolved}/${definition.slug}/store`}
+                      className="inline-flex items-center rounded-pill border border-white/20 px-5 py-3 text-sm font-semibold text-white transition-soft hover:border-white/40"
+                    >
+                      {t("nav.store")}
                     </Link>
                   ) : null}
                   <Link

@@ -7,9 +7,13 @@ import {
   PROPERTY_SEARCH_PATH,
   SOLAR_PACKAGES_PATH,
   STORE_PATH,
+  storePathFor,
 } from "@/lib/config/navigation";
 import { DEPARTMENTS } from "@/lib/config/site";
-import { departmentHasServices } from "@/lib/content/defaults";
+import {
+  departmentHasServices,
+  departmentHasStore,
+} from "@/lib/content/defaults";
 import type { Locale } from "@/lib/i18n/locales";
 import type { Translator } from "@/lib/i18n/translator";
 import { departmentScopeProps } from "@/lib/theme/department-scope";
@@ -90,8 +94,13 @@ export function SiteIndex({
         label: t("portfolio.heading"),
       });
     }
-    if (slug === "digital-marketing") {
-      links.push({ href: `/${locale}${STORE_PATH}`, label: t("nav.store") });
+    // Both selling departments have their own storefront, and the index points at
+    // the department's own store rather than the default one.
+    if (departmentHasStore(slug)) {
+      links.push({
+        href: `/${locale}${storePathFor(slug)}`,
+        label: t("nav.store"),
+      });
     }
     if (slug === "real-estate") {
       links.push({

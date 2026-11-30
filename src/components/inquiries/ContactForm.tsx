@@ -78,6 +78,8 @@ export function ContactForm({
   validationMessages,
   defaultDepartment,
   defaultService,
+  defaultName,
+  defaultEmail,
   defaultSubject,
   defaultMessage,
 }: {
@@ -90,6 +92,14 @@ export function ContactForm({
   defaultService?: string;
   /** Pre-filled subject/message, e.g. from a `?package=` request-info link. */
   defaultSubject?: string;
+  /**
+   * The signed-in visitor's own name and address. An enquiry now requires an
+   * account, so asking for details the account already holds is a form field the
+   * visitor has to retype for no reason. Both stay editable: the enquiry may be
+   * about somebody else.
+   */
+  defaultName?: string;
+  defaultEmail?: string;
   defaultMessage?: string;
 }) {
   const [state, formAction, isPending] = useActionState(
@@ -197,6 +207,7 @@ export function ContactForm({
           name="fullName"
           label={labels.nameLabel}
           placeholder={labels.namePlaceholder}
+          defaultValue={defaultName}
           autoComplete="name"
           required
           requiredLabel={validationMessages.required}
@@ -209,6 +220,7 @@ export function ContactForm({
           type="email"
           label={labels.emailLabel}
           placeholder={labels.emailPlaceholder}
+          defaultValue={defaultEmail}
           autoComplete="email"
           required
           requiredLabel={validationMessages.required}

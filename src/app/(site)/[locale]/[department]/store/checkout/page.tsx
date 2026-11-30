@@ -6,12 +6,14 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs";
 import { PageIntro } from "@/components/ui/PageIntro";
 import { storePathFor } from "@/lib/config/navigation";
-import { DEPARTMENTS } from "@/lib/config/site";
+import { DEPARTMENTS, type DepartmentSlug } from "@/lib/config/site";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
 import { buildMetadata } from "@/lib/seo/metadata";
-import { getCurrentCart } from "@/lib/store/cart";
+import { requireCustomerOrRender } from "@/lib/auth/guards";
+import { getCurrentCartResult } from "@/lib/store/cart";
 import { departmentScopeProps } from "@/lib/theme/department-scope";
+import { departmentHasStore } from "@/lib/content/defaults";
 
 /**
  * Checkout page.
@@ -34,6 +36,7 @@ export async function generateMetadata({
   const { locale, department } = await params;
   if (!isLocale(locale)) return {};
   if (!DEPARTMENTS.some((entry) => entry.slug === department)) return {};
+  if (!departmentHasStore(department as DepartmentSlug)) return {};
   const t = createTranslator(locale).t;
   return buildMetadata({
     locale,
@@ -53,11 +56,24 @@ export default async function CheckoutPage({
   const { locale, department } = await params;
   if (!isLocale(locale)) notFound();
   if (!DEPARTMENTS.some((entry) => entry.slug === department)) notFound();
+  if (!departmentHasStore(department as DepartmentSlug)) notFound();
 
   const resolved: Locale = locale;
   const t = createTranslator(resolved).t;
   const storePath = storePathFor(department);
-  const cart = await getCurrentCart();
+
+  // An order belongs to an account: the delivery details, the confirmation email
+  // and the order history all hang off one. `submitCheckout` refuses an anonymous
+  // caller as well; this redirect is what turns that refusal into a sign-in page
+  // with a return path instead of a form that cannot be submitted.
+  // Same rule as the cart: a signed-out shopper signs in, an unconfigured
+  // deployment renders the page's own notice rather than a dead-end form.
+  await requireCustomerOrRender(`/${resolved}${storePath}/checkout`);
+
+  // Same distinction as the cart page: a failed read must not be reported as an
+  // empty cart, because that tells the customer their order has vanished.
+  const lookup = await getCurrentCartResult();
+  const cart = lookup.status === "ok" ? lookup.cart : null;
 
   const breadcrumbs: BreadcrumbItem[] = [
     { name: t("nav.home"), href: `/${resolved}` },
@@ -96,7 +112,27 @@ export default async function CheckoutPage({
         {t("checkout.heading")}
       </h2>
 
-      {!cart || cart.lines.length === 0 ? (
+      {lookup.status === "unavailable" ? (
+        <div className="mt-10 max-w-2xl">
+          <h3 className="text-xl font-semibold text-ink-900">
+            {t("store.cart.unavailableHeading")}
+          </h3>
+          <p className="mt-3 text-base text-body">
+            {t("store.cart.errorUnconfigured")}
+          </p>
+          <p className="mt-6 flex flex-wrap gap-3">
+            <ButtonLink href={`/${resolved}/contact`} variant="primary">
+              {t("nav.contact")}
+            </ButtonLink>
+            <ButtonLink
+              href={`/${resolved}${storePath}/cart`}
+              variant="secondary"
+            >
+              {t("store.cart.heading")}
+            </ButtonLink>
+          </p>
+        </div>
+      ) : !cart || cart.lines.length === 0 ? (
         <div className="mt-10 max-w-2xl">
           <h3 className="text-xl font-semibold text-ink-900">
             {t("checkout.emptyHeading")}

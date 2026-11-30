@@ -22,6 +22,11 @@ export function cartErrorMessage(code: string, t: Translator["t"]): string {
       return t("store.cart.errorUnavailable");
     case "unconfigured":
       return t("store.cart.errorUnconfigured");
+    case "unauthenticated":
+      // A cart belongs to an account. The button normally offers a sign-in link
+      // instead of this message; it is shown when the session expired between
+      // render and click.
+      return t("store.cart.errorSignIn");
     case "no_cart":
       // The cart cookie is gone — an expired or cleared session. Repeating the
       // same action cannot help; the visitor has to add the item again.

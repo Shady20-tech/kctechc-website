@@ -53,6 +53,10 @@
     "gallery": "Gallery",
     "blog": "Blog",
     "store": "Store",
+    "storeDepartments": {
+      "digital-marketing": "Digital Marketing store",
+      "electrical-services": "Electrical Services store"
+    },
     "packages": "Solar Packages",
     "account": "Your account"
   },
@@ -348,7 +352,14 @@
     "oauthUnavailable": "That sign-in method is not available right now. Please use your email address.",
     "oauthFailed": "We could not complete that sign-in. Please try again, or use your email address.",
     "phoneOptionalHint": "Optional. Include the country code, for example +237 679-202-265.",
-    "write_failed": "We could not save your answers. Please try again."
+    "write_failed": "We could not save your answers. Please try again.",
+    "accountRequired": {
+      "heading": "Sign in to continue",
+      "body": "We answer every message and every order from a real account, so we can reply to you directly and keep your history in one place. Sign in, or create an account, and the form will be waiting.",
+      "signIn": "Sign in",
+      "createAccount": "Create an account",
+      "returnNote": "You will come straight back to this page."
+    }
   },
   "admin": {
     "metaTitle": "Admin",
@@ -1244,6 +1255,7 @@
     "tableScroll": "Scrollable table",
     "loadingContent": "Loading content",
     "departmentsMenu": "Departments menu",
+    "storeMenu": "Store menu",
     "serviceList": "Service list",
     "serviceFeatures": "What this service covers",
     "faqList": "Frequently asked questions",
@@ -1510,7 +1522,9 @@
       "notPurchasable": "Not available to order",
       "relatedHeading": "Other products",
       "priceNote": "Price includes applicable taxes.",
-      "backToStore": "Back to store"
+      "backToStore": "Back to store",
+      "signInToBuy": "Sign in to buy",
+      "signInHint": "An account is required to place an order."
     },
     "cart": {
       "heading": "Your cart",
@@ -1532,6 +1546,7 @@
       "errorUnavailable": "This item is no longer available.",
       "errorExpired": "Your cart has expired. Please add the item again.",
       "errorUnconfigured": "Ordering is not available right now. Please contact us to order.",
+      "unavailableHeading": "We could not load your cart",
       "errorGeneric": "We could not add that item. Please try again.",
       "decreaseLabel": "Decrease quantity for {name}",
       "increaseLabel": "Increase quantity for {name}",
@@ -1540,7 +1555,8 @@
       "deliveryNote": "Delivery is arranged with you after you place the order.",
       "secureNote": "No payment is taken on this site.",
       "browseHeading": "Nothing here yet?",
-      "browseBody": "Browse the store to find equipment and solar packages."
+      "browseBody": "Browse the store to find equipment and solar packages.",
+      "errorSignIn": "Sign in to continue — an account is required to place an order."
     },
     "sortNewest": "Newest first",
     "filtersHeading": "Filters",
@@ -1822,7 +1838,9 @@
     "paymentFailedTitle": "Payment did not complete",
     "paymentFailedBody": "Your order is saved and no money was taken. You can try paying again from your order page.",
     "paymentCash": "Pay on confirmation",
-    "paymentCashHint": "Our team contacts you to agree the method: mobile money, bank transfer or in person."
+    "paymentCashHint": "Our team contacts you to agree the method: mobile money, bank transfer or in person.",
+    "signInRequiredTitle": "Sign in to place your order",
+    "signInRequiredBody": "An account keeps your order, delivery details and confirmation in one place. Sign in, or create one, and your cart will still be here."
   },
   "order": {
     "metaTitle": "Order {reference}",

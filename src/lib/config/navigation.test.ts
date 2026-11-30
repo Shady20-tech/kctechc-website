@@ -25,14 +25,20 @@ describe("buildPrimaryNav", () => {
     ]);
   });
 
-  it("points the store entry at the canonical store path", () => {
-    const link = nav.find(
-      (entry) => entry.kind === "link" && entry.label === "Store",
+  it("offers both storefronts under one Store entry", () => {
+    const store = nav.find(
+      (entry) => entry.kind === "menu" && entry.label === "Store",
     );
-    expect(link).toBeDefined();
-    expect(link?.kind === "link" ? link.href : null).toBe(
+    if (store?.kind !== "menu") throw new Error("store menu missing");
+
+    // Digital Marketing and Electrical Services both sell products, so both have
+    // a storefront. Real Estate's inventory is property listings, which have
+    // their own browse surface, so it has no store and must not be listed here.
+    expect(store.items.map((item) => item.href)).toEqual([
       "/en/digital-marketing/store",
-    );
+      "/en/electrical-services/store",
+    ]);
+    expect(store.ariaLabel).toBe("Store menu");
   });
 
   it("points the articles entry at the canonical insights path", () => {
@@ -45,9 +51,14 @@ describe("buildPrimaryNav", () => {
     expect(link?.kind === "link" ? link.href : null).toBe("/en/insights");
   });
 
-  it("exposes departments as a single menu entry rather than top-level links", () => {
+  it("exposes departments as one menu rather than top-level links", () => {
     const menus = nav.filter((entry) => entry.kind === "menu");
-    expect(menus).toHaveLength(1);
+    // Departments and Store are the two grouped entries; everything else is a
+    // plain link.
+    expect(menus.map((entry) => entry.label)).toEqual([
+      "Departments",
+      "Store",
+    ]);
 
     const topLevelHrefs = nav
       .filter((entry) => entry.kind === "link")
@@ -58,7 +69,7 @@ describe("buildPrimaryNav", () => {
   });
 
   it("keeps every department reachable inside the menu", () => {
-    const menu = nav.find((entry) => entry.kind === "menu");
+    const menu = nav.find((entry) => entry.label === "Departments");
     if (menu?.kind !== "menu") throw new Error("menu entry missing");
     expect(menu.items.map((item) => item.href)).toEqual(
       DEPARTMENTS.map((department) => `/en/${department.slug}`),

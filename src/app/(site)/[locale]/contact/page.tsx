@@ -1,6 +1,7 @@
 import { Mail, MapPin, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { AccountRequired } from "@/components/auth/AccountRequired";
 import { ContactForm } from "@/components/inquiries/ContactForm";
 import { SectionBand } from "@/components/layout/PageShell";
 import { JsonLdScript } from "@/components/seo/JsonLdScript";
@@ -14,6 +15,7 @@ import {
   REAL_ESTATE_AGENT_PHONES,
   type DepartmentSlug,
 } from "@/lib/config/site";
+import { currentAccount } from "@/lib/auth/guards";
 import { getSiteContent } from "@/lib/config/site-content";
 import { departmentHasServices } from "@/lib/content/defaults";
 import { findSolarPackage, SOLAR_PACKAGES } from "@/lib/content/solar-packages";
@@ -163,6 +165,21 @@ export default async function ContactPage({
     { name: t("nav.contact"), href: `/${resolved}/contact` },
   ];
 
+  // An enquiry is answered to an account, so a visitor without one sees a
+  // sign-in prompt where the form would be. The rest of the page — the address,
+  // the phones, the department inboxes — is unchanged, so a visitor who only
+  // wanted a phone number still finds it, and the page stays indexable.
+  //
+  // The return path keeps the query the visitor arrived with, so a `?package=`
+  // prefill is still applied after they sign in.
+  const account = await currentAccount();
+  const returnQuery = new URLSearchParams();
+  if (department) returnQuery.set("department", department);
+  if (service) returnQuery.set("service", service);
+  if (packageId) returnQuery.set("package", packageId);
+  const queryString = returnQuery.toString();
+  const returnPath = `/${resolved}/contact${queryString ? `?${queryString}` : ""}`;
+
   const validationMessages: Record<string, string> = {
     required: t("validation.required"),
     invalidEmail: t("validation.invalidEmail"),
@@ -212,54 +229,64 @@ export default async function ContactPage({
       <SectionBand labelledBy="contact-form-heading">
         <div className="grid gap-10 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <ContactForm
-              locale={resolved}
-              defaultDepartment={defaultDepartment}
-              defaultService={defaultService}
-              defaultSubject={defaultSubject}
-              defaultMessage={defaultMessage}
-              serviceOptionsByDepartment={serviceOptionsByDepartment}
-              departmentLabels={departmentLabels}
-              validationMessages={validationMessages}
-              labels={{
-                heading: t("contact.formHeading"),
-                intro: t("contact.formIntro"),
-                nameLabel: t("contact.nameLabel"),
-                namePlaceholder: t("contact.namePlaceholder"),
-                emailLabel: t("contact.emailLabel"),
-                emailPlaceholder: t("contact.emailPlaceholder"),
-                phoneLabel: t("contact.phoneLabel"),
-                phoneHint: t("contact.phoneHint"),
-                phonePlaceholder: t("contact.phonePlaceholder"),
-                departmentLabel: t("contact.departmentLabel"),
-                departmentHint: t("contact.departmentHint"),
-                departmentGeneral: t("contact.departmentGeneral"),
-                serviceLabel: t("contact.serviceLabel"),
-                serviceHint: t("contact.serviceHint"),
-                serviceHintNoDepartment: t("contact.serviceHintNoDepartment"),
-                serviceHintNoOptions: t("contact.serviceHintNoOptions"),
-                serviceGeneral: t("contact.serviceGeneral"),
-                serviceGroupServices: t("contact.serviceGroupServices"),
-                serviceGroupPackages: t("contact.serviceGroupPackages"),
-                subjectLabel: t("contact.subjectLabel"),
-                subjectPlaceholder: t("contact.subjectPlaceholder"),
-                messageLabel: t("contact.messageLabel"),
-                messagePlaceholder: t("contact.messagePlaceholder"),
-                consentLabel: t("contact.consentLabel"),
-                submit: t("contact.submit"),
-                submitting: t("contact.submitting"),
-                successTitle: t("contact.successTitle"),
-                successBody: t("contact.successBody"),
-                errorTitle: t("contact.errorTitle"),
-                errorBody: t("contact.errorBody"),
-                rateLimitedTitle: t("contact.rateLimitedTitle"),
-                rateLimitedBody: t("contact.rateLimitedBody"),
-                unavailableTitle: t("contact.unavailableTitle"),
-                unavailableBody: t("contact.unavailableBody"),
-                errorSummaryHeading: t("contact.errorSummaryHeading"),
-                referenceLabel: t("contact.referenceLabel"),
-              }}
-            />
+            {account ? (
+              <ContactForm
+                locale={resolved}
+                defaultName={account.fullName ?? undefined}
+                defaultEmail={account.email ?? undefined}
+                defaultDepartment={defaultDepartment}
+                defaultService={defaultService}
+                defaultSubject={defaultSubject}
+                defaultMessage={defaultMessage}
+                serviceOptionsByDepartment={serviceOptionsByDepartment}
+                departmentLabels={departmentLabels}
+                validationMessages={validationMessages}
+                labels={{
+                  heading: t("contact.formHeading"),
+                  intro: t("contact.formIntro"),
+                  nameLabel: t("contact.nameLabel"),
+                  namePlaceholder: t("contact.namePlaceholder"),
+                  emailLabel: t("contact.emailLabel"),
+                  emailPlaceholder: t("contact.emailPlaceholder"),
+                  phoneLabel: t("contact.phoneLabel"),
+                  phoneHint: t("contact.phoneHint"),
+                  phonePlaceholder: t("contact.phonePlaceholder"),
+                  departmentLabel: t("contact.departmentLabel"),
+                  departmentHint: t("contact.departmentHint"),
+                  departmentGeneral: t("contact.departmentGeneral"),
+                  serviceLabel: t("contact.serviceLabel"),
+                  serviceHint: t("contact.serviceHint"),
+                  serviceHintNoDepartment: t("contact.serviceHintNoDepartment"),
+                  serviceHintNoOptions: t("contact.serviceHintNoOptions"),
+                  serviceGeneral: t("contact.serviceGeneral"),
+                  serviceGroupServices: t("contact.serviceGroupServices"),
+                  serviceGroupPackages: t("contact.serviceGroupPackages"),
+                  subjectLabel: t("contact.subjectLabel"),
+                  subjectPlaceholder: t("contact.subjectPlaceholder"),
+                  messageLabel: t("contact.messageLabel"),
+                  messagePlaceholder: t("contact.messagePlaceholder"),
+                  consentLabel: t("contact.consentLabel"),
+                  submit: t("contact.submit"),
+                  submitting: t("contact.submitting"),
+                  successTitle: t("contact.successTitle"),
+                  successBody: t("contact.successBody"),
+                  errorTitle: t("contact.errorTitle"),
+                  errorBody: t("contact.errorBody"),
+                  rateLimitedTitle: t("contact.rateLimitedTitle"),
+                  rateLimitedBody: t("contact.rateLimitedBody"),
+                  unavailableTitle: t("contact.unavailableTitle"),
+                  unavailableBody: t("contact.unavailableBody"),
+                  errorSummaryHeading: t("contact.errorSummaryHeading"),
+                  referenceLabel: t("contact.referenceLabel"),
+                }}
+              />
+            ) : (
+              <AccountRequired
+                locale={resolved}
+                next={returnPath}
+                headingId="contact-form-heading"
+              />
+            )}
           </div>
 
           <div className="space-y-6">

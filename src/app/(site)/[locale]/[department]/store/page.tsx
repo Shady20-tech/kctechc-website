@@ -14,7 +14,7 @@ import { ProductGrid } from "@/components/store/ProductCard";
 import { ButtonLink } from "@/components/ui/Button";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs";
 import { PageIntro } from "@/components/ui/PageIntro";
-import { DEPARTMENTS } from "@/lib/config/site";
+import { DEPARTMENTS, type DepartmentSlug } from "@/lib/config/site";
 import { storePathFor } from "@/lib/config/navigation";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
@@ -30,6 +30,7 @@ import {
   parseStoreFilters,
 } from "@/lib/store/search";
 import { departmentScopeProps } from "@/lib/theme/department-scope";
+import { departmentHasStore } from "@/lib/content/defaults";
 
 /**
  * Department store index.
@@ -53,7 +54,9 @@ import { departmentScopeProps } from "@/lib/theme/department-scope";
  * not made.
  */
 export function generateStaticParams() {
-  return DEPARTMENTS.map((department) => ({ department: department.slug }));
+  return DEPARTMENTS.filter((department) =>
+    departmentHasStore(department.slug),
+  ).map((department) => ({ department: department.slug }));
 }
 
 export async function generateMetadata({
@@ -66,6 +69,7 @@ export async function generateMetadata({
   const { locale, department } = await params;
   if (!isLocale(locale)) return {};
   if (!DEPARTMENTS.some((entry) => entry.slug === department)) return {};
+  if (!departmentHasStore(department as DepartmentSlug)) return {};
   const t = createTranslator(locale).t;
   // A filtered store view is a view of the catalogue, not a page of its own. Every
   // region/price/brand permutation would otherwise be indexed as a near-duplicate
@@ -91,6 +95,7 @@ export default async function StorePage({
   const { locale, department } = await params;
   if (!isLocale(locale)) notFound();
   if (!DEPARTMENTS.some((entry) => entry.slug === department)) notFound();
+  if (!departmentHasStore(department as DepartmentSlug)) notFound();
 
   const resolved: Locale = locale;
   const t = createTranslator(resolved).t;

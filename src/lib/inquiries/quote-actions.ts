@@ -2,6 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
+import { currentAccount } from "@/lib/auth/guards";
 import { serverEnv } from "@/lib/config/server-env";
 import { findRegion } from "@/lib/content/regions";
 import { sendInquiryNotification } from "@/lib/email/send";
@@ -102,6 +103,11 @@ export async function submitQuoteRequest(
   _previous: QuoteFormState,
   formData: FormData,
 ): Promise<QuoteFormState> {
+  // A quote request is answered to an account. The quote page renders a sign-in
+  // prompt for a visitor without one; this check is what makes that a rule.
+  const account = await currentAccount();
+  if (!account) return { status: "unauthenticated" };
+
   const requestHeaders = await headers();
 
   const rawFiles = formData

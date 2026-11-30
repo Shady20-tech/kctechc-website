@@ -4271,3 +4271,72 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `postgres` (that user cannot read the workspace), then apply `00_supabase_shim.sql` followed by
   the migrations in filename order. On that database, with migration 80 skipped, migrations 1-79 and
   81-89 apply and 14 of the 17 validate scripts pass.
+
+### Purchases and enquiries require an account (customer-facing gate)
+
+- **The store no longer sells to an anonymous visitor, and the contact surfaces no longer accept an
+  anonymous message.** `addToCartAction`, `submitCheckout`, `submitInquiry`, `submitQuoteRequest` and
+  `submitPropertyInquiry` all begin with `currentAccount()` (the non-redirecting guard in
+  `src/lib/auth/guards.ts`) and return `unauthenticated` when it is null. The Server Action is the
+  boundary; the UI is the courtesy.
+- **`AccountRequired` is the one sign-in card**, rendered in place of a form for a visitor.
+  `AccountGate` is its page-level wrapper (it resolves the account and the current path itself, so a
+  page cannot forget the `next`). Both live in `src/components/auth/`. The gate preserves the
+  section's heading id (`headingId`), because `SectionBand aria-labelledby` points at it — dropping
+  the id leaves the section unnamed and fails an accessibility audit.
+- **The gate copy is deliberately neutral** ("Sign in to continue") because the same card fronts the
+  contact form, the quote form and a property enquiry. Do not retitle it per surface without adding
+  a prop, or one of the three reads wrong.
+- **A visitor sees the gate on `/contact`, `/{locale}/{department}/quote` and a listing detail page**;
+  a signed-in customer gets the form with `defaultName` / `defaultEmail` pre-filled from the account
+  (still editable, because a person may be writing on behalf of someone else).
+- **`SignInToBuy` (not the gate) is what a cart control renders** — `AddToCartButton` and
+  `PackageCartControls` swap to it when `useAccountSummary` reports `signedIn: false`, and keep the
+  plain button in the server markup, because the summary is `null` until the endpoint answers. A
+  sign-in prompt must never appear in the prerendered HTML of an indexable product page.
+- **`requireCustomerOrRender` is the page guard for the cart and checkout**, and it is deliberately
+  not `requireUser`. `requireUser` redirects an *unconfigured* deployment to
+  `/login?reason=unconfigured`, which is right for the console and wrong for a shop: with no
+  Supabase the shopper was sent to a sign-in form that could never work. The new guard returns
+  `null` for `unconfigured` so the page renders its own notice, and still redirects a genuinely
+  signed-out visitor to `/{locale}/login?next=…`.
+
+### A cart that could not be read is not an empty cart
+
+- **`getCartResultByToken` / `getCurrentCartResult` return a `CartLookup`**
+  (`{status:"ok",cart}` | `{status:"empty"}` | `{status:"unavailable"}`). The cart and checkout pages
+  render the unavailable notice (`store.cart.unavailableHeading` + the existing
+  `store.cart.errorUnconfigured`) with a contact link, and the empty state only for `empty`.
+- **`maybeSingle()` reports "no row" as `data: null, error: null`, so a swallowed `error` is exactly
+  how a database outage looked like an empty cart.** Read the `error` on both queries; only a
+  successful read may answer `empty`.
+- **The writing paths keep the null-returning wrappers** (`getCartByToken`, `getCurrentCart`); they
+  only need "is there a cart to write to", and changing their signature would ripple through the
+  cart actions for no gain.
+
+### A store is a department capability, not a URL shape
+
+- **`DEPARTMENTS_WITH_STORE` (`src/lib/content/defaults.ts`) is the single predicate** —
+  `digital-marketing` and `electrical-services`. `departmentHasStore()` gates the store index, the
+  category and product pages (all `notFound()` for real estate), the store index's
+  `generateStaticParams`, the sitemap entries, the department hero's "Shop" CTA and the console's
+  department picker. `/en/real-estate/store` answers **404**, and the sitemap lists only the two
+  real storefronts.
+- **Every store link goes through `storePathFor(department)`**, never a hand-built
+  `/${department}/store`. `nav.store` used to be the literal `/store`, a path that has never existed;
+  it now points at the Digital Marketing storefront and is not used for per-department links.
+- **The header's "Store" entry is a two-link menu**, so both storefronts stay one click away from any
+  page (`navigation.test.ts` resolves both against the file tree, and `NAV_PATHS` carries both so the
+  sitemap agrees). The department hero carries the primary "Shop" CTA for the two selling
+  departments only — Real Estate has no products and must not offer one.
+
+### The contact form's service selector follows the chosen department
+
+- **`serviceOptionsByDepartment` (`src/lib/inquiries/service-options.ts`) is loaded for every
+  department and passed to the client form**, which picks the list on change. That is what makes the
+  dropdown filter on *selection*, not only from a `?department=` link.
+- **Electrical Services offers its services *and* the bundled SAKO packages**, grouped as
+  `service` and `package` options. A package is stored on the inquiry as `package_id`, never as a
+  `service_id` — a package has no `services` row, and `submitInquiry` resolves each kind separately.
+- **`isServiceOption` guards the pre-selection**, so a stale `?service=` value cannot be put in the
+  form under a department that does not offer it.

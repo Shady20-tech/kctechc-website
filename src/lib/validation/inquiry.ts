@@ -90,6 +90,7 @@ export type InquiryState =
   | { status: "rate_limited" }
   | { status: "verification_failed" }
   | { status: "unconfigured" }
+  | { status: "unauthenticated" }
   | { status: "error" };
 
 /**

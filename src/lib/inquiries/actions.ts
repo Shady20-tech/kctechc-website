@@ -2,6 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
+import { currentAccount } from "@/lib/auth/guards";
 import { serverEnv } from "@/lib/config/server-env";
 import { findSolarPackage } from "@/lib/content/solar-packages";
 import { sendInquiryNotification } from "@/lib/email/send";
@@ -64,6 +65,13 @@ export async function submitInquiry(
   _previous: InquiryState,
   formData: FormData,
 ): Promise<InquiryState> {
+  // An enquiry is answered to an account, not to an anonymous address: the
+  // contact page renders a sign-in prompt instead of the form for a visitor
+  // without one, and this check is what makes that a rule rather than a layout
+  // choice. It runs before validation so an anonymous post learns why.
+  const account = await currentAccount();
+  if (!account) return { status: "unauthenticated" };
+
   const requestHeaders = await headers();
 
   const parsed = inquirySchema.safeParse({

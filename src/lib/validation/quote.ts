@@ -204,6 +204,7 @@ export type QuoteFormState =
   | { status: "rate_limited" }
   | { status: "verification_failed" }
   | { status: "unconfigured" }
+  | { status: "unauthenticated" }
   | { status: "error" };
 
 /**

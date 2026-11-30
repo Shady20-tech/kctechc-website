@@ -11,7 +11,7 @@ import { BackLink } from "@/components/ui/BackLink";
 import { Badge } from "@/components/ui/Badge";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs";
 import { storePathFor } from "@/lib/config/navigation";
-import { DEPARTMENTS } from "@/lib/config/site";
+import { DEPARTMENTS, type DepartmentSlug } from "@/lib/config/site";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
 import { buildMetadata } from "@/lib/seo/metadata";
@@ -33,6 +33,7 @@ import {
   primaryImage,
 } from "@/lib/store/types";
 import { departmentScopeProps } from "@/lib/theme/department-scope";
+import { departmentHasStore } from "@/lib/content/defaults";
 
 /**
  * Product detail page.
@@ -61,7 +62,9 @@ export function generateStaticParams() {
   // Products and categories are read from the database at request time, so no
   // pairs are enumerated here; only the department segment is, from the static
   // list. The route renders on demand and is cached.
-  return DEPARTMENTS.map((department) => ({ department: department.slug }));
+  return DEPARTMENTS.filter((department) =>
+    departmentHasStore(department.slug),
+  ).map((department) => ({ department: department.slug }));
 }
 
 export async function generateMetadata({
@@ -77,6 +80,7 @@ export async function generateMetadata({
   const { locale, department, category: categorySegment, slug } = await params;
   if (!isLocale(locale)) return {};
   if (!DEPARTMENTS.some((entry) => entry.slug === department)) return {};
+  if (!departmentHasStore(department as DepartmentSlug)) return {};
 
   const product = await loadProductBySlug(slug, locale, department);
   if (!product) return {};
@@ -117,6 +121,7 @@ export default async function ProductDetailPage({
   const { locale, department, category: categorySegment, slug } = await params;
   if (!isLocale(locale)) notFound();
   if (!DEPARTMENTS.some((entry) => entry.slug === department)) notFound();
+  if (!departmentHasStore(department as DepartmentSlug)) notFound();
 
   const resolved: Locale = locale;
   const t = createTranslator(resolved).t;

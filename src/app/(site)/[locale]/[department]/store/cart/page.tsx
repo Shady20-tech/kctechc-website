@@ -7,13 +7,15 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/Breadcrumbs";
 import { PageIntro } from "@/components/ui/PageIntro";
 import { storePathFor } from "@/lib/config/navigation";
-import { DEPARTMENTS } from "@/lib/config/site";
+import { DEPARTMENTS, type DepartmentSlug } from "@/lib/config/site";
 import { isLocale, type Locale } from "@/lib/i18n/locales";
 import { createTranslator } from "@/lib/i18n/translator";
 import { buildMetadata } from "@/lib/seo/metadata";
-import { getCurrentCart } from "@/lib/store/cart";
+import { requireCustomerOrRender } from "@/lib/auth/guards";
+import { getCurrentCartResult } from "@/lib/store/cart";
 import { formatPrice } from "@/lib/store/types";
 import { departmentScopeProps } from "@/lib/theme/department-scope";
+import { departmentHasStore } from "@/lib/content/defaults";
 
 /**
  * Cart page.
@@ -38,6 +40,7 @@ export async function generateMetadata({
   const { locale, department } = await params;
   if (!isLocale(locale)) return {};
   if (!DEPARTMENTS.some((entry) => entry.slug === department)) return {};
+  if (!departmentHasStore(department as DepartmentSlug)) return {};
   const t = createTranslator(locale).t;
   return buildMetadata({
     locale,
@@ -57,11 +60,26 @@ export default async function CartPage({
   const { locale, department } = await params;
   if (!isLocale(locale)) notFound();
   if (!DEPARTMENTS.some((entry) => entry.slug === department)) notFound();
+  if (!departmentHasStore(department as DepartmentSlug)) notFound();
 
   const resolved: Locale = locale;
   const t = createTranslator(resolved).t;
   const storePath = storePathFor(department);
-  const cart = await getCurrentCart();
+
+  // A cart belongs to an account, so an anonymous visitor is sent to sign in and
+  // returned here afterwards. The page itself is not the boundary — every cart
+  // action refuses an anonymous caller too — but rendering a cart page that the
+  // visitor cannot use would be a dead end.
+  //
+  // An unconfigured deployment is the exception: bouncing a shopper to a sign-in
+  // form that cannot work is worse than the page's own "catalogue unavailable"
+  // notice, so this guard lets the page render in that case.
+  await requireCustomerOrRender(`/${resolved}${storePath}/cart`);
+
+  // A failed read is not an empty cart: the notice below says the shop could not
+  // be read rather than telling a shopper their items are gone.
+  const lookup = await getCurrentCartResult();
+  const cart = lookup.status === "ok" ? lookup.cart : null;
 
   const breadcrumbs: BreadcrumbItem[] = [
     { name: t("nav.home"), href: `/${resolved}` },
@@ -93,7 +111,27 @@ export default async function CartPage({
         {t("store.cart.heading")}
       </h2>
 
-      {!cart || cart.lines.length === 0 ? (
+      {lookup.status === "unavailable" ? (
+        <div className="mt-10 rounded-panel border border-border bg-surface p-8 text-center shadow-card sm:p-14">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-control bg-surface-sunken text-muted">
+            <ShieldCheck aria-hidden="true" className="h-6 w-6" />
+          </span>
+          <h3 className="mt-5 text-xl font-semibold text-ink-900">
+            {t("store.cart.unavailableHeading")}
+          </h3>
+          <p className="mx-auto mt-3 max-w-md text-base text-body">
+            {t("store.cart.errorUnconfigured")}
+          </p>
+          <p className="mt-7 flex flex-wrap justify-center gap-3">
+            <ButtonLink href={`/${resolved}/contact`} variant="primary">
+              {t("nav.contact")}
+            </ButtonLink>
+            <ButtonLink href={`/${resolved}${storePath}`} variant="secondary">
+              {t("store.backToStore")}
+            </ButtonLink>
+          </p>
+        </div>
+      ) : !cart || cart.lines.length === 0 ? (
         <div className="mt-10 rounded-panel border border-border bg-surface p-8 text-center shadow-card sm:p-14">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-control bg-surface-sunken text-muted">
             <ShoppingBag aria-hidden="true" className="h-6 w-6" />

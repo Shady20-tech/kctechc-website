@@ -86,6 +86,7 @@ export type ListingInquiryState =
   | { status: "rate_limited" }
   | { status: "verification_failed" }
   | { status: "unconfigured" }
+  | { status: "unauthenticated" }
   | { status: "listing_unavailable" }
   | { status: "error" };
 

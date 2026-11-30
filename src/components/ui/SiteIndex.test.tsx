@@ -7,8 +7,12 @@ import {
   PROPERTY_SEARCH_PATH,
   SOLAR_PACKAGES_PATH,
   STORE_PATH,
+  storePathFor,
 } from "@/lib/config/redirects";
-import { departmentHasServices } from "@/lib/content/defaults";
+import {
+  departmentHasServices,
+  DEPARTMENTS_WITH_STORE,
+} from "@/lib/content/defaults";
 import { createTranslator } from "@/lib/i18n/translator";
 
 /**
@@ -138,7 +142,9 @@ describe("SiteIndex", () => {
       "/en/gallery",
       "/en/insights",
       "/en/contact",
-      `/en${STORE_PATH}`,
+      // One storefront per selling department, built from the same predicate the
+      // store routes guard with.
+      ...DEPARTMENTS_WITH_STORE.map((slug) => `/en${storePathFor(slug)}`),
       `/en${PROPERTY_SEARCH_PATH}`,
       "/en/terms",
       "/en/privacy",
