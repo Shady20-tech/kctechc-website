@@ -370,7 +370,7 @@ export async function updateListingAction(
   if (!supabase) return { ok: false, error: "unconfigured" };
 
   const input = parsed.data;
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from("property_listings")
     .update({
       slug: input.slug,
@@ -394,7 +394,16 @@ export async function updateListingAction(
       bathrooms: numberOrNull(input.bathrooms),
       year_built: numberOrNull(input.yearBuilt),
     })
-    .eq("id", listingId);
+    .eq("id", listingId)
+    .select("id")
+    .maybeSingle();
+
+  // An UPDATE filtered out by a row-level policy is not an error: it succeeds
+  // with zero rows. Reporting that as a save is how a policy refusal becomes a
+  // silent no-op the operator only discovers by reloading.
+  if (!error && !updated) {
+    return { ok: false, error: "not_found" };
+  }
 
   if (error) {
     if (error.message.includes("slug")) {
@@ -447,10 +456,18 @@ export async function setListingStatusAction(
   const supabase = await createClient();
   if (!supabase) return { ok: false, error: "unconfigured" };
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from("property_listings")
     .update({ status: status as ListingStatus })
-    .eq("id", listingId);
+    .eq("id", listingId)
+    .select("id")
+    .maybeSingle();
+
+  // Same zero-row shape as `updateListingAction`: a row a policy refuses to let
+  // this caller change is filtered out of the UPDATE without raising.
+  if (!error && !updated) {
+    return { ok: false, error: "not_found" };
+  }
 
   if (error) {
     // An illegal transition is the expected failure — a "publish" on a sold

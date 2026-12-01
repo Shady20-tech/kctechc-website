@@ -1078,6 +1078,7 @@
         "invalid": "Vérifiez les champs signalés et réessayez.",
         "duplicate": "Une annonce utilise déjà cet identifiant. Choisissez-en un autre.",
         "write_failed": "La modification n'a pas pu être enregistrée. Réessayez.",
+        "not_found": "Cette annonce n'a pas été modifiée. Elle n'existe plus, ou votre rôle ne permet pas de la modifier. Rechargez la page pour voir son état actuel.",
         "unknown_status": "Ce n'est pas un statut qu'une annonce peut avoir.",
         "reason_required": "Indiquez un motif. La suppression définitive exige au moins 10 caractères.",
         "retained_history": "Cette annonce comporte des demandes, une soumission de propriétaire, une autorisation ou un document juridique : elle ne peut pas être supprimée définitivement. Archivez-la.",

@@ -1078,6 +1078,7 @@
         "invalid": "Please check the highlighted fields and try again.",
         "duplicate": "A listing already uses that slug. Choose another.",
         "write_failed": "The change could not be saved. Please try again.",
+        "not_found": "This listing was not changed. It no longer exists, or your role cannot edit it. Reload the page to see its current state.",
         "unknown_status": "That is not a status a listing can have.",
         "reason_required": "Provide a reason. Permanent deletion needs at least 10 characters.",
         "retained_history": "This listing has inquiries, an owner submission, an authorization or a legal document, so it cannot be permanently deleted. Archive it instead.",

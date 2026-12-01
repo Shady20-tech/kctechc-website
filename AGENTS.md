@@ -4648,3 +4648,46 @@ answer.
   `cover`/`contain` everywhere), and no element poking past the viewport outside an
   `overflow-hidden` ancestor. Hero copy over the new artwork measures 6.4-9.9:1 at 320, 390 and
   1440; the hero photograph is clearly visible on mobile (the scrim transmits 22%).
+
+### Two clients, one database: the KC Reals mobile app
+
+`Shady20-tech/kc-reals-mobile` is an Expo client on this same Supabase project, with its own
+`supabase/migrations/` (four files, `20261123…`) and eleven Edge Functions. Anything either client
+does to the schema is a change for both, and **an RLS policy that refuses a write does not raise** —
+it filters the row out and the statement succeeds with zero rows.
+
+- **`20261123000004_admins_edit_own_listings_only.sql` broke the console silently.** It replaced the
+  `for all` administrator policy on `property_listings` and four related tables with an update
+  limited to `created_by/owner_id/managed_by = auth.uid()`. `property_listings_select_admin` was left
+  in place, so `/admin/real-estate/listings/[id]` still loaded any listing and rendered the form; the
+  UPDATE then matched no row and `updateListingAction` reported success. `set_listing_private_details`
+  is `security invoker`, so the coordinates write beside it raised 42501. The restriction also caught
+  `super_admin` and `department_staff`, because `is_real_estate_admin()` includes both.
+  `20261201000001_restore_admin_listing_write_policies.sql` restores the five `for all` policies.
+  The mobile app never needed the restriction: its administrator edit path calls the
+  `team-save-listing` Edge Function, which applies the same ownership test itself with the service
+  role, and landlord/agent writes use the owner/agent policies.
+- **A zero-row UPDATE must be reported, not assumed.** Both `updateListingAction` and
+  `setListingStatusAction` now chain `.select("id").maybeSingle()` and return `not_found` when no row
+  came back. That is the guard that would have made the policy change visible as an error instead of
+  a false "saved", and it is the reason `realEstate.admin.errors.not_found` exists in both
+  dictionaries (a missing key renders its raw name, never blank).
+- **The KYC evidence rule was enforced only by the website.** The mobile client required "at least one
+  document", so an application could reach the queue with no face video.
+  `20261201000002_kyc_evidence_before_approval.sql` refuses `status = 'approved'` unless a primary
+  identity document (`id_front` | `passport` | `drivers_license`) **and** a `face_video` exist. It
+  gates the decision, not submission, so drafts and submissions are untouched and no client breaks.
+- **Neither client audited an approve/reject.** `review_listing_submission()` and the mobile
+  `team-review-listing` function both write `listing_submissions` directly.
+  `20261201000003_audit_listing_review_decisions.sql` adds the trigger that covers every writer, names
+  the reviewer from `reviewed_by`, and is exception-guarded so an audit failure cannot undo a decision.
+- **Verify these three against a real server, not only by reading them.** `pglast` proves the syntax;
+  behaviour needs a database. This container has no Postgres and no Docker socket, but
+  `pip install embedded-postgres psycopg2-binary` provides PostgreSQL 18 with no system packages.
+  A fixture that reproduces the five policy tables, the two KYC enums, `listing_submissions`,
+  `audit_logs` and `auth.uid()`, with the mobile migration 4 applied first, then the three new
+  migrations, ran 22 assertions — including reproducing the defect (0 rows before, 1 row after), the
+  owner policy surviving, an unrelated customer still refused, all four KYC gate directions, the audit
+  row's actor/action/entity, and a forced audit failure not undoing the decision.
+- **`supabase/validate/*.sql` was not replayed** (no full harness here), and Migration 3 adds rows to
+  `audit_logs` during any status change those scripts perform — re-run the harness after applying.
