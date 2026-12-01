@@ -1832,6 +1832,8 @@
     "outOfStockBody": "Un autre client a acheté le dernier {item} pendant votre paiement. Votre carte n'a pas été débitée. Modifiez votre panier et réessayez.",
     "rateLimitedTitle": "Trop de tentatives",
     "rateLimitedBody": "Veuillez patienter quelques minutes avant de réessayer.",
+    "busyTitle": "Nous recevons beaucoup de commandes en ce moment",
+    "busyBody": "Rien n'a été débité et votre panier est conservé. Renvoyez la commande dans environ {seconds} secondes et elle sera enregistrée.",
     "unconfiguredTitle": "Le paiement est indisponible",
     "unconfiguredBody": "La boutique n'est pas connectée à sa base de données, les commandes ne peuvent donc pas être enregistrées pour le moment. Veuillez nous contacter directement.",
     "errorTitle": "Une erreur est survenue",

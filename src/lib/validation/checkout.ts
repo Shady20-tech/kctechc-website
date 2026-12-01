@@ -137,6 +137,12 @@ export type CheckoutState =
   | { status: "idle" }
   | { status: "invalid"; errors: CheckoutFieldErrors }
   | { status: "rate_limited" }
+  /**
+   * The store is taking more orders than it will run at once, and this request's
+   * turn did not come inside the wait budget. Nothing was placed and nothing was
+   * charged, so the same form can simply be sent again.
+   */
+  | { status: "busy"; retryAfterSeconds: number }
   | { status: "unconfigured" }
   | { status: "unauthenticated" }
   | { status: "empty_cart" }

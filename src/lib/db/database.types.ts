@@ -360,6 +360,33 @@ export type Database = {
           },
         ];
       };
+      checkout_queue: {
+        Row: {
+          cart_id: string | null;
+          created_at: string;
+          customer_id: string | null;
+          started_at: string | null;
+          state: string;
+          ticket: number;
+        };
+        Insert: {
+          cart_id?: string | null;
+          created_at?: string;
+          customer_id?: string | null;
+          started_at?: string | null;
+          state?: string;
+          ticket?: never;
+        };
+        Update: {
+          cart_id?: string | null;
+          created_at?: string;
+          customer_id?: string | null;
+          started_at?: string | null;
+          state?: string;
+          ticket?: never;
+        };
+        Relationships: [];
+      };
       content_translations: {
         Row: {
           created_at: string;
@@ -3986,6 +4013,52 @@ export type Database = {
           p_user_id: string;
         };
         Returns: boolean;
+      };
+      checkout_queue_admit: {
+        Args: {
+          p_cart_id?: string;
+          p_concurrency?: number;
+          p_customer_id?: string;
+          p_max_waiting?: number;
+          p_stale_seconds?: number;
+        };
+        Returns: {
+          admitted: boolean;
+          queue_position: number;
+          reason: string;
+          ticket_id: number;
+          waiting_count: number;
+        }[];
+      };
+      checkout_queue_leave: {
+        Args: {
+          p_concurrency?: number;
+          p_ticket: number;
+        };
+        Returns: undefined;
+      };
+      checkout_queue_lock_key: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
+      checkout_queue_promote: {
+        Args: {
+          p_concurrency?: number;
+        };
+        Returns: undefined;
+      };
+      checkout_queue_status: {
+        Args: {
+          p_concurrency?: number;
+          p_stale_seconds?: number;
+          p_ticket: number;
+        };
+        Returns: {
+          admitted: boolean;
+          expired: boolean;
+          queue_position: number;
+          waiting_count: number;
+        }[];
       };
     };
     Enums: {

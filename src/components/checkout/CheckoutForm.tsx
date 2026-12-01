@@ -161,6 +161,16 @@ export function CheckoutForm({
         </Alert>
       ) : null}
 
+      {state.status === "busy" ? (
+        // A burst, not a fault: the order was not placed and nothing was charged,
+        // so the same form is simply sent again. Saying "please try again" is
+        // accurate here — unlike an `unconfigured` deployment, where retrying
+        // could never work.
+        <Alert tone="warning" title={t("checkout.busyTitle")}>
+          {t("checkout.busyBody", { seconds: state.retryAfterSeconds })}
+        </Alert>
+      ) : null}
+
       {state.status === "unauthenticated" ? (
         <Alert tone="warning" title={t("checkout.signInRequiredTitle")}>
           {t("checkout.signInRequiredBody")}

@@ -1832,6 +1832,8 @@
     "outOfStockBody": "Another customer bought the last of {item} while you were checking out. Your card has not been charged. Adjust your cart and try again.",
     "rateLimitedTitle": "Too many attempts",
     "rateLimitedBody": "Please wait a few minutes before trying again.",
+    "busyTitle": "We are taking a lot of orders right now",
+    "busyBody": "Nothing has been charged and your cart is still saved. Send the order again in about {seconds} seconds and it will be placed.",
     "unconfiguredTitle": "Checkout is unavailable",
     "unconfiguredBody": "The store is not connected to its database, so orders cannot be placed right now. Please contact us directly.",
     "errorTitle": "Something went wrong",

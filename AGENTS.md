@@ -1651,6 +1651,77 @@ undefined`. Message keys with a dot must be nested objects (`state: { draft: ...
   confirm something that never happened; it is now "Record a received payment" with the chosen
   method shown, in both locales.
 
+### Checkout admission queue: a burst is served a few at a time, not all at once
+
+- **`place_order` was already *correct* under concurrency and that was mistaken for *capacity*.**
+  It takes stock with a conditional `update … where stock >= quantity`, so two checkouts cannot sell
+  the last unit. But nothing limited **how many ran at once**: each checkout holds a pooled database
+  connection for its transaction and blocks on the `products` row it is buying, so a thousand
+  simultaneous buyers need a thousand connections. The pool is tens, so the excess waits, times out,
+  and takes page renders and search down with it. Correctness was never the risk; the connection
+  pool was.
+- **Migration `20260101000090_checkout_queue.sql` is the admission control.** A
+  `checkout_queue` table of transient tickets (`waiting` / `processing`), and four functions:
+  `checkout_queue_admit` (join, and learn whether you may proceed), `checkout_queue_status` (poll),
+  `checkout_queue_leave` (release, and hand the slot on), plus `checkout_queue_promote` and
+  `checkout_queue_lock_key`. The application (`src/lib/orders/checkout-queue.ts`) waits; the database
+  only ever runs `concurrency` order transactions.
+- **Waiting happens in the application, never inside a transaction.** A waiter polls a tiny indexed
+  read every 500 ms and holds no connection in between. `pg_sleep` or `select … for update` inside a
+  transaction would keep one connection per waiter — exactly the resource the burst is exhausting.
+  Do not "simplify" the queue into a database-side wait.
+- **The admission decision is under a transaction-scoped advisory lock.** "Count the processing
+  tickets, then take a slot if one is free" is a read-then-write; without the lock two callers both
+  see the last slot free. The critical section is a count and an update, so the lock is held for
+  microseconds, not for the checkout. `pg_advisory_xact_lock` is re-entrant, so the helpers can take
+  it again inside a caller that already holds it.
+- **FIFO is the identity column.** `ticket bigint generated always as identity`, `order by ticket`.
+  Promotion runs on every admit/status/leave, so a freed slot is filled by whichever waiter asks
+  next rather than waiting for the head's own poll. Verified against a real database with 20-way
+  bursts × 5 rounds: the admitted set is always the lowest three tickets and the reported positions
+  are 1..n in ticket order.
+- **A full queue refuses instead of growing.** `p_max_waiting` (40) is a deliberate answer: a
+  checkout is a live HTTP request and cannot wait for minutes. Beyond the cap the customer is told
+  "we are taking a lot of orders right now, send it again in about ten seconds" — which is honest
+  because nothing was placed, nothing was charged and the form's idempotency key is unchanged, so
+  the retry cannot double-order.
+- **A dead request gives its slot back by expiry, not by a cron job.** `p_stale_seconds` (30) is
+  several times the longest legitimate ticket lifetime; every admit/status call prunes older
+  tickets. This is the *only* recovery mechanism — do not remove it because "nothing ever gets
+  stuck".
+- **The limits are arguments, and the SQL clamps them.** `greatest(coalesce(p_concurrency, 1), 1)`
+  means a buggy caller cannot set the bound to zero or the queue to a million. The numbers live in
+  `CHECKOUT_QUEUE_SETTINGS` with the arithmetic spelled out: 4 slots ≈ ten orders a second, 40
+  waiters ≈ four seconds of backlog, a 5 s budget that fits inside a 10 s request limit even with
+  both emails. Change one and re-derive the others; they are related, not independent knobs.
+- **The slot is released the moment the order exists, before the emails.** Two Resend calls take far
+  longer than the order and must not hold a queue slot. The release is in a `finally`, so a refused
+  order (`out_of_stock`) and a thrown network error release it too.
+- **Checkout fails open, and that is the deployment contract.** A Vercel deploy ships the code
+  without applying `supabase/migrations/`, so the functions can genuinely be missing. `admit()`
+  reports `null` on any error and the action places the order without admission control — exactly
+  today's behaviour. **Migration 90 must be applied for the queue to take effect**; until then every
+  checkout logs `[checkout] admission queue unavailable` and pays one wasted round trip.
+- **The table is service-role only and the functions are revoked from both browser roles.** RLS with
+  no policy plus an explicit `revoke … from anon, authenticated`; each function is revoked from
+  `public, anon, authenticated` and granted to `service_role` in the same migration, because the
+  Phase 12 hardening ran long before this file existed. `validate/30`'s subset assertion is what
+  proves it.
+- **Proven with real parallel connections, not by reading the code.** `supabase/validate/180_…`
+  asserts the shape and the behaviour on a fresh database, and the migration's own `do $$` block
+  re-proves the bound on every application. The concurrency claim itself needs threads: 24 real
+  sessions released from a barrier produced exactly 3 admissions, 21 concurrent polls promoted
+  nobody while all slots were held, one release promoted exactly the oldest waiter, and a killed
+  session's slot was reclaimed by the next checkout. A single-connection test cannot fail this way.
+- **What this does *not* bound: the email provider.** Both notifications are sent after the release,
+  so the mail provider sees one burst of confirmations rather than one per checkout — but a very
+  large burst of *successful* orders could still hit Resend's rate limit. That is logged and never
+  fails the order (see `src/lib/email/send.ts`), and it is a separate decision from database
+  capacity.
+- **A queue does not make checkout fast; it makes it survivable.** The happy path now costs one
+  extra round trip (admit, then `place_order`), roughly 400 ms on a remote Supabase. That is the
+  price of not exhausting the pool, and it is paid by every checkout, not only the burst.
+
 ### Solar packages, multi-email contacts and the provider-less payment flow
 
 - **The site takes no payment and no longer integrates a provider.** Fapshi was removed
@@ -2113,6 +2184,15 @@ publish_state = 'published'`. The original `20260101000045` inserted `published`
   `pwa.test.ts` parses the PNG IHDR chunk for every declared icon and asserts the real width/height
   equals `sizes`, because a wrong-sized icon does not error — the install prompt just never appears,
   which is indistinguishable from "the visitor is not eligible yet".
+- Checkout is admitted through a database-counted queue (migration
+  `20260101000090_checkout_queue.sql` + `src/lib/orders/checkout-queue.ts`), so a burst of
+  simultaneous buyers runs a few orders at a time instead of exhausting the connection pool. 2004
+  Vitest tests pass (193 files); `tsc --noEmit` and ESLint are clean; the production build succeeds
+  (142/142 static pages). The queue is verified on a real PostgreSQL 17: the migration applies and
+  its self-test passes, `supabase/validate/180_checkout_queue_behaviour.sql` passes all seven
+  sections, `validate/30_function_execute_hardening.sql` still passes with the five new functions
+  classified, and a 24-connection barrier test admits exactly the configured number. See "Checkout
+  admission queue" above.
 
 See `docs/PROJECT_BRIEF.md` for the phase roadmap and the exact next step.
 

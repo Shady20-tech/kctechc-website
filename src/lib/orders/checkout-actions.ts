@@ -27,6 +27,14 @@ import { createTranslator } from "@/lib/i18n/translator";
 import type { Locale } from "@/lib/i18n/locales";
 import { rememberOrderToken } from "./tokens";
 import { buildPlaceOrderArgs } from "./place-order-args";
+import {
+  CHECKOUT_QUEUE_SETTINGS,
+  acquireCheckoutSlot,
+  releaseCheckoutSlot,
+  type CheckoutQueueAdmitRow,
+  type CheckoutQueuePorts,
+  type CheckoutQueueStatusRow,
+} from "./checkout-queue";
 
 /**
  * Checkout Server Action.
@@ -38,12 +46,17 @@ import { buildPlaceOrderArgs } from "./place-order-args";
  *   1. **Validate** the form. No money or stock value is in the payload.
  *   2. **Rate limit**, so checkout cannot be used to hammer the database or the
  *      mail provider.
- *   3. **Place the order** through the `place_order` database function, which
+ *   3. **Wait for a checkout slot.** The store may be hit by more simultaneous
+ *      checkouts than the connection pool can run, so a small, database-counted
+ *      number of orders proceed at a time and the rest wait here rather than in
+ *      the database. See `./checkout-queue`.
+ *   4. **Place the order** through the `place_order` database function, which
  *      re-reads every price from the catalogue, takes stock conditionally (so two
  *      concurrent checkouts cannot oversell), computes the totals, and converts
  *      the cart — all in one transaction. The chosen method is recorded as the
- *      customer's *intent*, not as a charge.
- *   4. **Notify**: confirm receipt to the customer, and send the order to the
+ *      customer's *intent*, not as a charge. The slot is released as soon as the
+ *      order exists, before the emails, so a slow mail provider never holds it.
+ *   5. **Notify**: confirm receipt to the customer, and send the order to the
  *      business so a human can act on it.
  *
  * A mail failure does not undo the order: the order is stored, and the customer's
@@ -62,6 +75,72 @@ const RATE_LIMIT = { limit: 10, windowSeconds: 600 } as const;
  * schedule this constant is the single place to change.
  */
 const DELIVERY_FEE_MINOR = 0;
+
+/** The service-role client, narrowed from what `createAdminClient` returns. */
+type AdminClient = NonNullable<ReturnType<typeof createAdminClient>>;
+
+/**
+ * The queue's database calls.
+ *
+ * Every read reports failure as `null` instead of throwing, so the queue helper can
+ * fail open and the action can report it once. That is not defensive padding: a
+ * Vercel deploy ships this code without applying `supabase/migrations/`, so there
+ * is a real window in which the queue functions do not exist yet, and checkout
+ * must keep working through it. The same rule covers a pool too busy to answer the
+ * admission call — the order should be attempted, not refused.
+ */
+function checkoutQueuePorts(
+  admin: AdminClient,
+  cartId: string,
+  customerId: string,
+): CheckoutQueuePorts {
+  const settings = CHECKOUT_QUEUE_SETTINGS;
+
+  return {
+    async admit() {
+      const { data, error } = await admin.rpc("checkout_queue_admit", {
+        p_cart_id: cartId,
+        p_customer_id: customerId,
+        p_concurrency: settings.concurrency,
+        p_max_waiting: settings.maxWaiting,
+        p_stale_seconds: settings.staleSeconds,
+      });
+
+      if (error) return null;
+
+      return (data as CheckoutQueueAdmitRow[] | null)?.[0] ?? null;
+    },
+
+    async status(ticket) {
+      const { data, error } = await admin.rpc("checkout_queue_status", {
+        p_ticket: ticket,
+        p_concurrency: settings.concurrency,
+        p_stale_seconds: settings.staleSeconds,
+      });
+
+      if (error) return null;
+
+      return (data as CheckoutQueueStatusRow[] | null)?.[0] ?? null;
+    },
+
+    async leave(ticket) {
+      const { error } = await admin.rpc("checkout_queue_leave", {
+        p_ticket: ticket,
+        p_concurrency: settings.concurrency,
+      });
+
+      if (error) {
+        // The ticket expires on its own; the checkout itself is unaffected.
+        console.warn(
+          `[checkout] could not release checkout slot ${ticket}: ${error.message}`,
+        );
+      }
+    },
+
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  };
+}
 
 export async function submitCheckout(
   _previous: CheckoutState,
@@ -123,6 +202,28 @@ export async function submitCheckout(
 
   const deliveryMinor = input.fulfillment === "pickup" ? 0 : DELIVERY_FEE_MINOR;
 
+  // Admission control. A burst of simultaneous checkouts would otherwise open one
+  // database transaction each, and the connection pool is far smaller than a
+  // burst; see `./checkout-queue` for why the waiting happens here.
+  const queuePorts = checkoutQueuePorts(admin, cart.id, customerId);
+  const admission = await acquireCheckoutSlot(queuePorts);
+
+  if (admission.kind === "busy") {
+    // Nothing was placed, the cart cookie is untouched and the form's
+    // idempotency key is unchanged, so sending the order again cannot create a
+    // second order.
+    return { status: "busy", retryAfterSeconds: admission.retryAfterSeconds };
+  }
+
+  if (admission.degraded) {
+    // The queue could not be read — a deployment that has not applied migration
+    // 90, or a pool too busy to answer. The order proceeds, unbounded, which is
+    // the pre-queue behaviour rather than a refused sale.
+    console.warn(
+      "[checkout] admission queue unavailable; placing the order without it",
+    );
+  }
+
   // Every optional argument is sent as an explicit `null` rather than `undefined`
   // by this builder: supabase-js drops `undefined` keys from the request body,
   // and PostgREST resolves an RPC by the exact set of named arguments it
@@ -131,15 +232,26 @@ export async function submitCheckout(
   // The cast is needed because the generated types describe a function argument
   // as its base type (`string`), not as nullable. PostgreSQL function arguments
   // accept null regardless, and `place_order` is written to receive it.
-  const { data: orderData, error: orderError } = await admin.rpc(
-    "place_order",
-    buildPlaceOrderArgs({
-      input,
-      cartId: cart.id,
-      customerId,
-      deliveryMinor,
-    }) as never,
-  );
+  let placed: { data: unknown; error: { message: string } | null } | null = null;
+  try {
+    placed = (await admin.rpc(
+      "place_order",
+      buildPlaceOrderArgs({
+        input,
+        cartId: cart.id,
+        customerId,
+        deliveryMinor,
+      }) as never,
+    )) as unknown as { data: unknown; error: { message: string } | null };
+  } finally {
+    // The slot is given back the moment the order exists — not after the two
+    // emails below, which take far longer than the order and must not hold the
+    // queue. `finally` also covers a thrown network error.
+    await releaseCheckoutSlot(queuePorts, admission.ticket);
+  }
+
+  if (!placed) return { status: "error" };
+  const { data: orderData, error: orderError } = placed;
 
   if (orderError || !orderData) {
     // The database raises specific messages for the two conditions a customer can
